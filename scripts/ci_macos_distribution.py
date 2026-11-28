@@ -100,9 +100,10 @@ def notarize(output, key, hook):
 
     # The caller's exclusive draft asset survives a timeout, job cancellation,
     # or a new runner. A duplicate reservation stops before Apple's submit.
-    hook_env = env_for("GH_TOKEN", "GH_REPO", "GITHUB_REPOSITORY", "TAG", "GITHUB_REF_NAME",
+    hook_env = env_for("GH_TOKEN", "RUNNER_TEMP", "GITHUB_REPOSITORY", "GITHUB_REF_NAME",
                        "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA")
     hook_env["BOSS_SUBMITTED_DMG"] = str(submitted)
+    hook_env["PYTHONDONTWRITEBYTECODE"] = "1"
     run(str(hook), str(submitted), env=hook_env)
     submitted_result = json.loads(run(xcrun, "notarytool", "submit", str(submitted), *auth,
                                       "--no-wait", "--output-format", "json", timeout=1200))

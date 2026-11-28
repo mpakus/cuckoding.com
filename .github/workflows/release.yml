@@ -63,7 +63,7 @@ jobs:
         if: steps.draft.outputs.mode == 'signed' && steps.draft.outputs.draft == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BOSS_NOTARY_INTENT_HOOK: ${{ github.workspace }}/scripts/reserve_notarization.sh
+          BOSS_NOTARY_INTENT_HOOK: ${{ github.workspace }}/scripts/reserve_notarization.py
           MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           DEVELOPER_ID_APPLICATION: ${{ secrets.DEVELOPER_ID_APPLICATION || secrets.APPLE_SIGNING_IDENTITY }}

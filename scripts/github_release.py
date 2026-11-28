@@ -171,6 +171,12 @@ def asset_digests(release_info):
     return {a["name"]: a["digest"] for a in release_info["assets"]}
 
 
+def upload_asset(release_id, path):
+    repo = os.environ["GITHUB_REPOSITORY"]
+    destination = f"https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?name={path.name}"
+    gh("api", destination, "--method", "POST", "-H", "Content-Type: application/octet-stream", "--input", path)
+
+
 def check_signed(directory, image, archive, tag, sha):
     report = json.loads((directory / "NOTARIZATION.json").read_text())
     intent = json.loads((directory / "NOTARY_REQUEST.json").read_text())
@@ -216,10 +222,7 @@ def finish(tag, sha, root):
         require(all(expected.get(name) == digest for name, digest in existing.items()),
                 "Existing draft asset differs; refusing to overwrite it")
         for name in sorted(desired - existing.keys()):
-            repo = os.environ["GITHUB_REPOSITORY"]
-            destination = f"https://uploads.github.com/repos/{repo}/releases/{current['id']}/assets?name={name}"
-            gh("api", destination, "--method", "POST", "-H", "Content-Type: application/octet-stream",
-               "--input", dist / name)
+            upload_asset(current["id"], dist / name)
         if mode == "signed":
             saved = read_by_id(root, tag, sha, lambda row: row["draft"] and asset_digests(row) ==
                                {**expected, "boss-submitted.dmg": "sha256:" + submitted})

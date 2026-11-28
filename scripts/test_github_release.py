@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import github_release as release
+import reserve_notarization as reservation
 
 
 TAG = "v0.1.0-rc.3"
@@ -136,6 +137,33 @@ class ReleaseTest(unittest.TestCase):
                 self.assertEqual(call.args, ("releases/37", "-H", "Cache-Control: no-cache"))
         with patch.object(release, "api", return_value={**published, "target_commitish": "wrong"}), self.assertRaises(SystemExit):
             release.read_by_id(self.root, TAG, SHA)
+
+    def test_both_notary_hook_calls_upload_to_the_pinned_draft(self):
+        (self.root / "boss-release-id").write_text("37")
+        self.draft = dict(id=37, tag_name=TAG, target_commitish=SHA, draft=True, assets=[])
+        submitted = self.root / "boss-submitted.dmg"
+        submitted.write_bytes(b"signed image")
+        (self.root / "SIGNING_INFO.json").write_text(json.dumps({"source_archive_sha256": release.sha256(self.archive)}))
+        env = dict(RUNNER_TEMP=str(self.root), GITHUB_REF_NAME=TAG, GITHUB_REPOSITORY="owner/repo",
+                   GITHUB_RUN_ID="42", GITHUB_RUN_ATTEMPT="1")
+        with patch.dict(os.environ, env), patch.object(reservation, "check_tag") as tag_check, \
+                patch.object(subprocess, "check_output", return_value=SHA), \
+                patch.object(release, "api", self.fake_api), patch.object(release, "gh", self.fake_gh):
+            self.draft["draft"] = False
+            with self.assertRaisesRegex(SystemExit, "requires a draft"):
+                reservation.persist(submitted)
+            self.assertFalse(self.calls)
+            self.draft["draft"] = True
+            reservation.persist(submitted)
+            self.assertEqual(set(self.remote_files), {"NOTARY_REQUEST.json", submitted.name})
+            with self.assertRaisesRegex(SystemExit, "already contains"):
+                reservation.persist(submitted)
+            submission = dict(submission_id="fixture-uuid", submitted_sha256=release.sha256(submitted))
+            (self.root / "NOTARIZATION.json").write_text(json.dumps(submission))
+            reservation.persist(submitted, "fixture-uuid")
+            self.assertEqual(json.loads(self.remote_files["NOTARY_SUBMISSION.json"]), submission)
+            self.assertEqual(self.calls, ["upload", "upload", "upload"])
+            tag_check.assert_called_with(TAG, SHA)
 
     def test_mismatched_signed_archive_or_stapled_bytes_rejected(self):
         directory = self.root / "signed"

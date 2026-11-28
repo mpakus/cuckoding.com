@@ -73,6 +73,7 @@ class DistributionTest(unittest.TestCase):
                         else:
                             calls.append("reserve")
                         self.assertNotIn("MACOS_CERTIFICATE_PASSWORD", kwargs["env"])
+                        self.assertEqual(kwargs["env"]["RUNNER_TEMP"], str(output.parent))
                         self.assertEqual(Path(kwargs["env"]["BOSS_SUBMITTED_DMG"]).read_bytes(), b"signed")
                         if failure == "reservation":
                             raise ValueError("fixture denied reservation")
@@ -96,6 +97,7 @@ class DistributionTest(unittest.TestCase):
                         raise ValueError("fixture denied Gatekeeper assessment")
                     return ""
                 with patch.dict(os.environ, {"APPLE_API_KEY_ID":"fixture", "APPLE_API_ISSUER":"fixture",
+                                             "RUNNER_TEMP":str(output.parent),
                                              "MACOS_CERTIFICATE_PASSWORD":"fixture"}), patch.object(release, "run", fake_run):
                     if failure:
                         with self.assertRaises(ValueError):
