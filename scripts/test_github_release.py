@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tarfile
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -65,22 +66,33 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             release.release_notes("v2.0.0", self.changelog, "signed", SHA)
 
-    def fake_gh(self, command, operation, tag, *args):
-        self.assertEqual((command, tag), ("release", TAG))
-        self.calls.append(operation)
-        if operation == "create":
-            notes = args[args.index("--notes-file") + 1].read_text()
-            self.draft = dict(tag_name=tag, prerelease=True, draft=True, body=notes,
+    def fake_api(self, path, *args):
+        if path == "releases" and "POST" in args:
+            self.assertIsNone(self.draft, "A stale read must never cause a second POST")
+            fields = dict(arg.split("=", 1) for arg in args if "=" in arg)
+            self.assertEqual(fields["draft"], "true")
+            self.calls.append("create")
+            self.draft = dict(id=37, tag_name=fields["tag_name"], target_commitish=fields["target_commitish"],
+                              prerelease=fields["prerelease"] == "true", draft=True, body=fields["body"],
                               assets=[], html_url="https://example.invalid/release")
-        elif operation == "upload":
-            asset = Path(args[0])
+        elif path == "releases/37" and "PATCH" in args:
+            self.calls.append("edit")
+            self.assertIn("draft=false", args)
+            self.draft["draft"] = False
+        else:
+            self.assertEqual(path, "releases/37")
+        return self.draft
+
+    def fake_gh(self, command, operation, *args):
+        if command == "api":
+            self.calls.append("upload")
+            asset = Path(args[args.index("--input") + 1])
+            self.assertEqual(operation, f"https://uploads.github.com/repos/owner/repo/releases/37/assets?name={asset.name}")
             self.assertNotIn(asset.name, self.remote_files)
             self.remote_files[asset.name] = asset.read_bytes()
             self.draft["assets"].append(dict(name=asset.name, digest="sha256:" + release.sha256(asset)))
-        elif operation == "edit":
-            self.assertIn("--draft=false", args)
-            self.draft["draft"] = False
-        elif operation == "download":
+        elif command == "release" and operation == "download":
+            self.calls.append("download")
             folder = args[args.index("--dir") + 1]
             folder.mkdir()
             for name, data in self.remote_files.items():
@@ -88,26 +100,42 @@ class ReleaseTest(unittest.TestCase):
         else:
             self.fail(f"Unexpected gh operation: {operation}")
 
-    def test_archive_publication_and_public_replay(self):
+    def test_archive_publication_with_stale_release_list_and_public_replay(self):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.root)
         Path("mix.exs").write_text(f'      version: "{TAG[1:]}",\n')
         Path("CHANGELOG.md").write_text(self.changelog)
-        with patch.dict(os.environ, GITHUB_OUTPUT=str(self.root / "outputs"), BOSS_ARCHIVE_ONLY_TAG=TAG), \
-                patch.object(release, "check_tag"), patch.object(release, "release", lambda tag: self.draft), \
-                patch.object(release, "gh", self.fake_gh):
+        with patch.dict(os.environ, GITHUB_REPOSITORY="owner/repo", GITHUB_OUTPUT=str(self.root / "outputs"), BOSS_ARCHIVE_ONLY_TAG=TAG), \
+                patch.object(release, "check_tag"), patch.object(release, "release", side_effect=[None, None]) as listing, \
+                patch.object(release, "gh", self.fake_gh), patch.object(release, "api", self.fake_api):
             release.prepare(TAG, SHA, self.root)
             self.assertTrue(self.draft["draft"])
             release.finish(TAG, SHA, self.root)
             self.assertFalse(self.draft["draft"])
+            listing.assert_called_once_with(TAG)
             self.assertEqual(self.calls, ["create", "upload", "upload", "edit", "download"])
             self.calls.clear()
             shutil.rmtree(self.root / "distribution")
             shutil.rmtree(self.root / "published")
             del os.environ["BOSS_ARCHIVE_ONLY_TAG"]
+            listing.side_effect = [self.draft]
             release.prepare(TAG, SHA, self.root)
             release.finish(TAG, SHA, self.root)
             self.assertEqual(self.calls, ["download"])
+
+    def test_readback_retries_the_pinned_id_without_repeating_mutations(self):
+        (self.root / "boss-release-id").write_text("37")
+        draft = dict(id=37, tag_name=TAG, target_commitish=SHA, draft=True)
+        published = {**draft, "draft": False}
+        missing = subprocess.CalledProcessError(1, ["gh", "api"])
+        with patch.object(release, "api", side_effect=[missing, draft, published]) as api, patch.object(release.time, "sleep"):
+            result = release.read_by_id(self.root, TAG, SHA, lambda row: not row["draft"])
+            self.assertEqual(result, published)
+            self.assertEqual(api.call_count, 3)
+            for call in api.call_args_list:
+                self.assertEqual(call.args, ("releases/37", "-H", "Cache-Control: no-cache"))
+        with patch.object(release, "api", return_value={**published, "target_commitish": "wrong"}), self.assertRaises(SystemExit):
+            release.read_by_id(self.root, TAG, SHA)
 
     def test_mismatched_signed_archive_or_stapled_bytes_rejected(self):
         directory = self.root / "signed"

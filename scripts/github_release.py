@@ -20,8 +20,8 @@ def gh(*args):
     return subprocess.check_output(["gh", *map(str, args)], text=True).strip()
 
 
-def api(path):
-    return json.loads(gh("api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"))
+def api(path, *args):
+    return json.loads(gh("api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}", *args))
 
 
 def sha256(path):
@@ -84,11 +84,30 @@ def candidate_run(sha):
 
 def release(tag):
     # Include drafts, including a previous interrupted publication.
-    pages = json.loads(gh("api", "--paginate", "--slurp",
+    pages = json.loads(gh("api", "--paginate", "--slurp", "-H", "Cache-Control: no-cache",
                           f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100"))
     matches = [item for page in pages for item in page if item["tag_name"] == tag]
     require(len(matches) <= 1, "Multiple releases found for this tag")
     return matches[0] if matches else None
+
+
+def read_by_id(root, tag, sha, ready=lambda row: True):
+    release_id = (root / "boss-release-id").read_text()
+    require(re.fullmatch(r"[1-9][0-9]*", release_id), "Invalid saved release ID")
+    for attempt in range(12):
+        try:
+            row = api(f"releases/{release_id}", "-H", "Cache-Control: no-cache")
+        except subprocess.CalledProcessError:
+            if attempt == 11:
+                raise
+        else:
+            require(row["id"] == int(release_id) and row["tag_name"] == tag and row["target_commitish"] == sha,
+                    "Saved release identity changed")
+            if ready(row):
+                return row
+        if attempt < 11:
+            time.sleep(5)
+    raise SystemExit(f"Expected release state was not visible for ID {release_id}")
 
 
 def output(key, value):
@@ -127,19 +146,21 @@ def prepare(tag, sha, root):
     filename = f"boss-{tag[1:]}-macos-arm64"
     if mode == "archive":
         shutil.copyfile(archive, dist / (filename + ".tar.gz"))
-    notes_path = root / "release-notes.md"
-    notes_path.write_text(notes)
     if existing is None:
-        flags = ["--prerelease", "--latest=false"] if "-rc." in tag else []
-        gh("release", "create", tag, "--verify-tag", "--target", sha, "--draft",
-           "--title", f"BOSS {tag[1:]}", "--notes-file", notes_path, *flags)
-        existing = release(tag)
+        # Read the authoritative POST response. Drafts can take time to appear in the list.
+        existing = api("releases", "--method", "POST", "-f", f"tag_name={tag}", "-f", f"target_commitish={sha}",
+                       "-f", f"name=BOSS {tag[1:]}", "-f", f"body={notes}", "-F", "draft=true",
+                       "-F", f"prerelease={str('-rc.' in tag).lower()}")
+        require(existing["draft"], "Expected a draft release")
     elif (existing["draft"] and not existing["assets"] and mode == "archive" and
           existing["body"].strip() == release_notes(tag, Path("CHANGELOG.md").read_text(), "signed", sha).strip()):
-        gh("release", "edit", tag, "--notes-file", notes_path)
-        existing = release(tag)
-    require(existing and existing["body"].strip() == notes.strip() and
-            existing["prerelease"] == ("-rc." in tag), "Existing release notes, mode or prerelease flag differ")
+        require(existing["tag_name"] == tag and existing["target_commitish"] == sha, "Existing release identity differs")
+        existing = api(f"releases/{existing['id']}", "--method", "PATCH", "-f", f"body={notes}")
+    require(existing["tag_name"] == tag and existing["target_commitish"] == sha and
+            existing["body"].strip() == notes.strip() and existing["prerelease"] == ("-rc." in tag)
+            and isinstance(existing["id"], int) and existing["id"] > 0,
+            "Release identity, notes, mode or prerelease flag differ")
+    (root / "boss-release-id").write_text(str(existing["id"]))
     output("mode", mode)
     output("draft", str(existing["draft"]).lower())
     if mode == "signed" and existing["draft"]:
@@ -166,7 +187,7 @@ def check_signed(directory, image, archive, tag, sha):
 
 def finish(tag, sha, root):
     check_tag(tag, sha)
-    current = release(tag)
+    current = read_by_id(root, tag, sha)
     mode, notes = selected_metadata(tag, sha, current)
     dist = root / "distribution"
     filename = f"boss-{tag[1:]}-macos-arm64"
@@ -185,6 +206,8 @@ def finish(tag, sha, root):
         checks = "".join(f"{sha256(dist / name)}  {name}\n" for name in sorted(desired - {"SHA256SUMS"}))
         (dist / "SHA256SUMS").write_text(checks)
         expected = {name: "sha256:" + sha256(dist / name) for name in desired}
+        if mode == "signed":
+            current = read_by_id(root, tag, sha, lambda row: any(a["name"] == "NOTARY_SUBMISSION.json" for a in row["assets"]))
         existing = asset_digests(current)
         if mode == "signed":
             submitted = json.loads((dist / "NOTARY_REQUEST.json").read_text())["submitted_sha256"]
@@ -193,15 +216,20 @@ def finish(tag, sha, root):
         require(all(expected.get(name) == digest for name, digest in existing.items()),
                 "Existing draft asset differs; refusing to overwrite it")
         for name in sorted(desired - existing.keys()):
-            gh("release", "upload", tag, dist / name)
+            repo = os.environ["GITHUB_REPOSITORY"]
+            destination = f"https://uploads.github.com/repos/{repo}/releases/{current['id']}/assets?name={name}"
+            gh("api", destination, "--method", "POST", "-H", "Content-Type: application/octet-stream",
+               "--input", dist / name)
         if mode == "signed":
-            require(asset_digests(release(tag)) == {**expected, "boss-submitted.dmg": "sha256:" + submitted},
-                    "Final signed draft assets do not match")
-            gh("release", "delete-asset", tag, "boss-submitted.dmg", "--yes")
-        require(asset_digests(release(tag)) == expected, "Incomplete or mismatched draft assets")
+            saved = read_by_id(root, tag, sha, lambda row: row["draft"] and asset_digests(row) ==
+                               {**expected, "boss-submitted.dmg": "sha256:" + submitted})
+            original = next(asset for asset in saved["assets"] if asset["name"] == "boss-submitted.dmg")
+            gh("api", f"repos/{os.environ['GITHUB_REPOSITORY']}/releases/assets/{original['id']}", "--method", "DELETE")
+        read_by_id(root, tag, sha, lambda row: row["draft"] and asset_digests(row) == expected)
         check_tag(tag, sha)
-        gh("release", "edit", tag, "--draft=false", "--latest=false" if "-rc." in tag else "--latest")
-    published = release(tag)
+        api(f"releases/{current['id']}", "--method", "PATCH", "-F", "draft=false",
+            "-f", "make_latest=false" if "-rc." in tag else "make_latest=true")
+    published = read_by_id(root, tag, sha, lambda row: not row["draft"])
     digests = asset_digests(published)
     require(not published["draft"] and published["prerelease"] == ("-rc." in tag)
             and set(digests) == desired, "Published release differs")
