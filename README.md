@@ -1,24 +1,23 @@
 # B\*SS
 
-Local coding-agent orchestration for macOS. The public introduction is
-[cuckoding.com](https://cuckoding.com/). Behavior is specified in
-[BOSS_PLAN.md](BOSS_PLAN.md).
+B\*SS is a local software factory for macOS. Give it a committed Markdown
+brief and a trusted executable check, then start Autopilot. It creates tasks,
+schedules work around dependencies, implements and tests changes, requests
+independent review and repairs rejected work. It integrates approved commits
+into a local Git branch and verifies the complete brief.
 
-B\*SS runs a Phoenix LiveView dashboard on your machine. You register a Git
-repository, provide Markdown specs or committed documentation, and choose a
-verification policy. You can supply a trusted executable check or use specification review. It plans, implements, checks and reviews in retained
-Git worktrees, then integrates an exact checked commit. A model's "done"
-message is not Done. Done requires that published SHA, passing postchecks and
-the retained checkout.
+**[Start with the software factory guide](docs/README.md)** for a worked
+example. If you already have [one spec per task](#register-existing-task-specs),
+B\*SS can import the cards directly. In that mode, a blank check selects
+specification review without an executable check.
 
-You start the work, choose the reviewer, and keep Pause and Stop. A merge
-conflict, an unresolved decision or a provider outage still waits for you.
-Autonomy policy 1 may release managed unknown-cleanup quarantine after the
-worker exits so Autopilot can continue other tasks. The dashboard binds to
-loopback. Coding agents use your installed CLIs and provider accounts, which
-can send data to those services and incur charges.
+You control Start, Pause and Stop. B\*SS can repair merge conflicts within
+budget. Unresolved decisions, provider failures and exhausted retries may
+still need your attention. The dashboard runs on loopback. Agent CLIs use
+your provider accounts and may send project data and incur charges.
+See the [product plan](BOSS_PLAN.md) and [public introduction](https://cuckoding.com/).
 
-BOSS runs coding tasks on macOS. The release target is Apple Silicon.
+The macOS release target is Apple Silicon.
 Find the macOS candidate and its checksums on [GitHub Releases](https://github.com/mpakus/cuckoding.com/releases).
 See the [installation guide](docs/RELEASE.md#install-and-run-locally) for first launch and the
 [changelog](CHANGELOG.md) for version details.
@@ -31,7 +30,7 @@ selection, validated project registration, automatic Markdown sync,
 transactional spec/revision/task history and versioned task commands with
 immutable receipts, a Kanban board, a revision-aware task drawer, persistent
 local CLI detection with per-agent authorization and model catalogs, role-based
-agent routing (`Reviewer`, `Implementer`, `Analytic` and custom roles), manual
+agent routing (`Reviewer`, `Implementer` and `Analytic`), manual
 Codex attempts, and fresh read-only Codex review in retained Git worktrees.
 Managed workflows and Autopilot add a typed plan, bounded fixes, role-pinned
 planning/implementation/diagnosis/review across **Codex**, **Claude Code**,
@@ -80,7 +79,7 @@ rtk proxy git commit -m "Add initial product brief"
 ```
 
 1. Choose the repository in the dashboard, select **Plan tasks from documentation**, and leave **Target branch** blank. BOSS creates a local `boss/autopilot/<UUID>` branch at this commit.
-2. On **Agents**, configure the CLI account and workflow roles. On the project, confirm **Roles & models**. Enter a trusted executable check that works on candidate checkouts and exercises the generated application. The [greenfield example](docs/ARCHITECTURE.md#acceptance-evidence) checks stdout, stderr and exit status.
+2. On **Agents**, [configure the CLI account and workflow roles](docs/AGENT_DETECTION.md). On the project, confirm **Roles & models**. Enter a trusted executable check that works on candidate checkouts and exercises the generated application. The [example brief and check](docs/README.md#example-brief-and-check) cover stdout, stderr and exit status.
 3. Press **Start Autopilot**. BOSS plans tasks and runs the eligible ones through review and local publication. Inspect the target shown on the project when the batch finishes. Your original checkout stays at its own commit.
 
 Use a brief with observable acceptance criteria. Even an empty plan creates **Verify the complete project brief**. Open this task to inspect the independent review and the exact published commit. After completion, commit revised documentation to the project target and choose **Replan changed documentation**. [Architecture and acceptance evidence](docs/ARCHITECTURE.md)
@@ -110,7 +109,9 @@ Its fixture results do not certify other adapters or detached process trees.
 
 ## Sync specs
 
-B\*SS reads registered projects' `.md` files automatically, including subfolders.
+B\*SS reads `.md` files in each specs project's source folder automatically,
+including subfolders. Documentation projects read committed Markdown during
+[intake and explicit replanning](docs/AUTOPILOT.md#change-a-brief-after-delivery).
 Open a specs-mode project to see imported tasks, the latest source revision and pinned task
 snapshot. **Sync specs** imports the current file contents into revision history. An Autopilot spec-rework pass appends a database revision. You retain ownership of the file and its frontmatter.
 
@@ -224,39 +225,37 @@ in [TASK_WORKFLOW.md](docs/TASK_WORKFLOW.md).
 
 ## Complete a task with a managed workflow
 
-To process the whole current Backlog, choose **Autopilot** beside **Sync specs** on
-the project page. Confirm the bound Reviewer, optionally enter a trusted check command, then choose **Start Autopilot**.
+To process the eligible Backlog in a specs project, open **Autopilot → Controls**.
+Confirm the bound Reviewer, enter a trusted check command to run tests, then choose **Start Autopilot**.
 Eligible independent tasks can use multiple implementers. Integration runs one task at a time.
 Independent tasks can continue after a pre-integration failure with verified
 cleanup. Shared provider failures and unsafe integration outcomes stop the
-batch. Watch the saved task list and board, or use Pause/Resume/Stop. Each batch has a saved selection. An automatic rework pass takes a new selection. For a specs project, select an existing target branch that is free
+batch. Watch the saved task list and board, or use Pause/Resume/Stop.
+[Auto-loop](docs/AUTOPILOT.md#code-repair-and-spec-rework) can carry revised
+cards and waiting dependents into one more pass within the authorized selection.
+For a specs project, select an existing target branch that is free
 in every worktree before starting. For example, run `git branch boss-delivery` from
 the desired base commit, then select `boss-delivery` at registration. See
 [Autopilot](docs/AUTOPILOT.md).
 
 A documentation project uses **Plan tasks from documentation**, which B\*SS
 suggests for a repository with a `docs/` folder. Leaving the publication target
-blank creates a local branch at the current commit. **Start Autopilot** runs one
+blank creates a local branch at the current commit. With the required
+executable check supplied, **Start Autopilot** runs one
 read-only planning pass using your assigned **Analytic** agent (Codex, Claude
 Code, Cursor Agent or OpenCode): at most three attempts under one 20-minute
-deadline. It saves up to 32 tasks with their validated dependencies, then dispatches
-eligible work. Original Markdown stays on disk. Later starts continue the
+deadline. It saves up to 32 tasks with their validated dependencies plus a
+final task covering the original brief, then dispatches eligible work.
+Original Markdown stays on disk. Later starts continue the
 remaining eligible cards. Explicit replanning handles a changed committed brief after completion. The same check,
 independent review and exact-commit publication gates still decide Done.
 
-Each managed workflow pins its **Implementer**, **Analytic** and **Reviewer**
-agents at admission from your saved roles (preferring a distinct Analytic agent
-for stuck-question resolution when available). When a pinned role uses Codex,
-B\*SS reads and validates the installed Codex CLI's model catalog before the
-first stage: planning and ordinary implementation prefer Sol, an explicitly
-small first implementation prefers Luna, and a second opinion prefers Astra or
-Terra at extra-high reasoning (or the 5.6 equivalents when only 5.6 is
-advertised; at least two distinct strong models are required). Non-Codex
-runners (`Claude Code`, `Cursor Agent`, `OpenCode`) use the model and reasoning
-effort selected on the **Agents** screen (`Cursor Agent` defaults to `--model
-auto` and falls back once to `auto` if a requested model is unavailable on the
-active tier). Catalog presence is metadata, not proof an account can call a
-model. See [autonomous delivery](docs/AUTONOMY.md).
+Each managed workflow saves its **Implementer**, **Analytic** and **Reviewer**
+agents at admission. When a role uses Codex, B\*SS validates the installed
+CLI's catalog and requires at least two supported strong models. For new
+work where Codex implements and reviews, the reviewer model must differ
+from the author of that candidate. Other combinations use the configured
+roles and can share a model. See [model selection](docs/AUTONOMY.md#model-policy).
 
 The saved check runs from a fresh candidate worktree. If dependencies are required,
 point the check at a trusted, committed script that installs the locked dependencies
@@ -266,8 +265,9 @@ Tests must preserve source and test files;
 exit 0 alone cannot approve a changed candidate. See
 [check integrity and recovery](docs/MANAGED_DELIVERIES.md).
 
-Open a task, enter a trusted **Workflow check command**, select a reviewer, then choose **Start
-workflow**. B\*SS saves a plan, implements in an isolated worktree, checks the
+For one task, select **Workflow reviewer**, enter a trusted command under
+**Optional CLI check command** to run tests and choose **Start workflow**.
+B\*SS saves a plan, implements in an isolated worktree, checks the
 snapshot and requests a fresh review. Failed checks or requested changes can
 trigger model-assisted fixes, up to five implementation cycles on new starts.
 Your assigned **Implementer** plans, implements and fixes, **Analytic** diagnoses
@@ -279,7 +279,7 @@ may incur charges for multiple runs. Closing the browser keeps the workflow runn
 See [Claude review and its limits](docs/CLAUDE_REVIEW.md).
 
 Choose **Queue workflow** to save the command and reviewer while waiting for
-capacity or Done prerequisites. **Workflow capacity** sets the global limit to 1–3
+capacity or Done prerequisites. **Capacity** sets the global limit to 1–3
 (default 2). Workflows use separate worktrees and wait before implementation when
 their saved predicted file scopes overlap. **Cancel queue** withdraws an unstarted request; pending work
 pauses on restart and needs **Resume**. Source adoption remains explicit. Unknown
@@ -350,21 +350,16 @@ manual flow. See [review inputs, validation and limits](docs/MANUAL_REVIEWS.md).
 
 ## Detect agents and assign roles
 
-Open **Agents** from Projects, then click **Detect agents**. B\*SS checks Codex,
-Claude Code, Cursor Agent (`agent` or `cursor-agent`), Hermes, Pi and OpenCode
-on its own PATH and persists sanitized versions, local sign-in status,
-capabilities and visible model/reasoning catalogs in SQLite. Reloading the page
-retains the saved inventory. On macOS, **Open login in Terminal** launches the
-CLI's interactive sign-in in your Terminal, and **Verify & fetch models**
-refreshes status and model choices without running paid inference.
+On **Agents**, choose **Scan CLIs**. Open **+ Connect agent** if needed,
+select a CLI, choose **Authorize in Terminal** to sign in, then **Verify &
+load models**. Under **Orchestration roles**, bind agents and models to
+**Analytic**, **Implementer** and **Reviewer**. Select the active bindings
+and Implementer pool in the project's **Roles & models**.
 
-Open **Reviewer**, **Implementer**, **Analytic** or **Create role** to assign
-detected and authorized agents, select a catalog model and (where supported)
-choose a reasoning effort. Managed workflows and Autopilot support **Codex**,
-**Claude Code**, **Cursor Agent** and **OpenCode** across planning,
-implementation, diagnosis, documentation intake and independent review; Hermes
-and Pi are stored as roster entries. A sign-in report or model catalog entry is
-local CLI metadata, not proof of provider quota or entitlement.
+Managed workflows and Autopilot support **Codex**, **Claude Code**,
+**Cursor Agent** and **OpenCode**. B\*SS can also detect Hermes and Pi.
+The saved inventory describes local CLI metadata. Provider access and
+quota can still limit execution.
 
 Probes run outside registered projects with fixed commands, bounded time/output,
 one scan at a time and cleanup of the tracked direct child. B\*SS never reads

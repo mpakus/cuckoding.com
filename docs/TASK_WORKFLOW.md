@@ -87,6 +87,13 @@ phase remains unavailable. It never repeats a process or Git operation.
 
 ## Producer-owned quality gates
 
+For a typical [managed delivery](MANAGED_DELIVERIES.md), the saved task states
+are `new → planning → implementing → testing → reviewing → ready_to_merge →
+integrating → done`. A repair can return from testing or reviewing to planning
+for diagnosis. A Ready badge on a New card indicates dependency readiness.
+A delivery ready to integrate (`ready_to_merge`) has passed review. Only
+verified publication, postchecks and a verified checkout can finish the task.
+
 The declared workflow edges follow `BOSS_PLAN.md`; each currently returns
 `{:error, {:gate_unavailable, producer}}` from its valid source state:
 
@@ -114,13 +121,11 @@ delivery update and task event share one transaction. External task cancellation
 is preserved when a worker subsequently records its terminal outcome.
 
 `Boss.Tasks.Transition.dependency_satisfied?/1` recognizes only `done`.
-`ready_to_merge`, cancelled, failed, interrupted and all other states return false.
-There is no dependency scheduler yet.
-
-New manual and managed task starts now enforce [dependency readiness](TASK_DEPENDENCIES.md)
-inside their admission transaction. The drawer shows the pinned revision's direct
-dependencies and blockers. Waiting does not change task state; existing command
-replays still return their original receipts. Automatic scheduling remains separate.
+Manual and managed starts enforce [dependency readiness](TASK_DEPENDENCIES.md)
+inside their admission transaction. Both the [workflow queue](WORKFLOW_QUEUE.md)
+and [Autopilot](AUTOPILOT.md#how-jobs-are-scheduled) can dispatch independent
+jobs while a prerequisite is unfinished. Waiting leaves the task state unchanged.
+Existing command replays still return their original receipts.
 
 ## Board and detail reads
 

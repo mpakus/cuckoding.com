@@ -4,6 +4,14 @@ Import preserves every source revision and leaves the task snapshot unchanged.
 In the task drawer, select a newer saved revision, inspect its source, then choose
 **Use revision N**. Viewing a revision alone never changes the task.
 
+[Auto-loop](AUTOPILOT.md#code-repair-and-spec-rework) can also adopt a
+derived revision for an eligible unfinished task. It appends saved feedback
+in the database and checks the underlying file before adoption. A later sync
+compares the file with the last file observation, so it can detect a real edit
+without undoing the refinement. The final whole-brief task keeps its original
+revision. [Replan changed documentation](AUTOPILOT.md#change-a-brief-after-delivery)
+creates new tasks after a finished brief.
+
 Adoption changes the task's pinned source, title and dependency declaration,
 resets its state to New, clears the previous attention/recovery state and advances
 its task version once. It does not edit Markdown files or start an agent.
@@ -63,6 +71,7 @@ revision to adoption receipts, and preserves historical check/review parent pins
 Restart BOSS after updating so startup applies migrations before serving requests.
 No migration rewrites saved requirements, credentials or workspaces.
 
-Verification results and cleanup status are recorded in `.worklog/2026-10-27.md`.
-Provider acceptance, automatic scheduling, reopening Done and resolution of
-unknown cleanup or incomplete integration remain separate work.
+The [original adoption checks](../.worklog/2026-10-27.md) and
+[file-backed rework tests](../test/boss/multi_implementer_autopilot_loop_test.exs)
+cover the two paths. See [recovery](RECOVERY.md) for unknown cleanup or an
+incomplete integration.

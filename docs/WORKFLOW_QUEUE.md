@@ -5,8 +5,10 @@ Commands and browser/full-suite evidence are recorded in `.worklog/`.
 
 The task drawer offers **Start workflow** for immediate admission and **Queue
 workflow** for an explicit saved request that can wait for a free worker or
-unfinished dependencies. Both use the entered check command and selected reviewer.
-**Workflow capacity** sets the global limit to **1–3**, default **2**, across all
+unfinished dependencies. Both save the selected check policy and reviewer.
+For ordinary tasks a blank command selects specification review without an
+executable check. Use [Autopilot](AUTOPILOT.md) for automatic integration.
+**Capacity** sets the global limit to **1–3**, default **2**, across all
 projects. The saved setting survives restart. A stale settings form must reload;
 lowering the limit below currently owned workers is refused until they exit.
 Changing the limit never cancels a workflow. Manual runs/checks/reviews and

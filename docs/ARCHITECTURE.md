@@ -1,6 +1,6 @@
 # How BOSS delivers a project from Markdown
 
-BOSS is a local macOS coordinator. Phoenix LiveView accepts the owner's Start, SQLite records the authorized work, and a supervised Manager drives installed agent CLIs and Git. Closing the dashboard leaves admitted work running. The delivery destination is an existing **local Git branch**. The owner's checkout can stay at its original commit.
+The [software factory guide](README.md) walks through the owner’s setup. On macOS, Phoenix LiveView accepts the owner's Start, SQLite records the authorized work, and a supervised Manager drives installed agent CLIs and Git. Closing the dashboard leaves admitted work running. The delivery destination is a **local Git branch**. The owner's checkout can stay at its original commit.
 
 ## Where the work starts
 
@@ -14,35 +14,50 @@ BOSS is a local macOS coordinator. Phoenix LiveView accepts the owner's Start, S
 
 ```mermaid
 flowchart TD
-    D["Committed documentation"] --> I["Analytic plans tasks from the pinned Git tree"]
+    D["Committed documentation"] -->|Start Autopilot with a check| I["Analytic plans tasks from the pinned Git tree"]
     I -->|Validated or empty plan| G["Add final acceptance task depending on every planned task"]
     G --> B["Save authorized batch and task dependencies"]
     S["Task files in specs mode"] --> T["Sync task revisions"]
-    T -->|Owner starts selection| B
+    T -->|Start Autopilot| B
     B --> M["Manager admits a dependency-ready task"]
     M --> W["Implementer plans and writes in an isolated worktree"]
     W --> C["Snapshot candidate and apply saved check policy"]
-    C --> R["Reviewer checks diff and task acceptance criteria"]
-    R -->|Failed or unclear criterion| F["Analytic diagnoses the reviewed candidate"]
-    F -->|Actionable steps| W
-    F -->|Confirmed external action required| H["Needs input"]
-    R -->|Approved| P["Integrate on the local target"]
-    P --> V["Apply postcheck and verify retained checkout"]
+    C -->|Passed| R["Reviewer checks diff and task acceptance criteria"]
+    C -->|Recoverable failure| E{"Repair budget left?"}
+    R -->|Changes requested| E
+    E -->|Yes| F["Analytic diagnoses the problem"]
+    E -->|No| L["Blocked"]
+    L -->|Eligible for Auto-loop after first pass| S2["Adopt a derived task spec"]
+    S2 --> B
+    F -->|Repair within budget| W
+    F -->|External action required| H["Needs input"]
+    R -->|Approved| P["Ready to integrate"]
+    P --> J["Integrate one approved result on the local target"]
+    J --> V["Apply postcheck and verify retained checkout"]
+    V -->|Unresolved failure| A["Retain publication and report the problem"]
     V -->|Passed at published SHA| Z["Record Done and release dependent tasks"]
 ```
+
+The diagram follows one task inside Autopilot. If a task remains blocked,
+[Auto-loop](AUTOPILOT.md#code-repair-and-spec-rework) can start a second
+batch with a revised task spec and the original waiting dependents. A
+per-task **Start workflow** or **Queue workflow** instead waits at Ready
+for **Integrate approved result**. [Manual runs](MANUAL_RUNS.md) produce
+advisory evidence outside this state machine.
 
 | Owner in the code | What it controls |
 | --- | --- |
 | [Projects](../lib/boss/projects.ex) and [Repository](../lib/boss/projects/repository.ex) | Validate the selected paths and Git base. Documentation registration can create a publication ref without switching the user's checkout. |
-| [Intake](../lib/boss/projects/intake.ex) and [Planner](../lib/boss/projects/intake/planner.ex) | Pin the source commit, validate source references and the dependency graph, then save generated revisions and their batch atomically. New intakes allow up to three planning attempts in 20 minutes and at most 32 tasks. New documentation Starts pin the loop choice and add a final acceptance task in the same transaction, including when the planner returns zero tasks. |
+| [Intake](../lib/boss/projects/intake.ex) and [Planner](../lib/boss/projects/intake/planner.ex) | Pin the source commit, loop choice and parallel setting. Allow up to three planning attempts in 20 minutes. Validate source references and the dependency graph, then save up to 32 planned tasks, one final acceptance task and their batch atomically. |
 | [Whole-brief acceptance](../lib/boss/projects/brief_acceptance.ex) | Creates the final task, pins its source and coverage, and verifies that the selected review belongs to the authorized brief before publication. |
 | [Manager](../lib/boss/runs/manager.ex) and [Autopilot](../lib/boss/deliveries/autopilot.ex) | Own workers and admission. A prerequisite must reach Done. The parallel scheduler admits eligible independent work up to the available implementer pool and saved capacity. Integration is exclusive. |
-| [Delivery worker](../lib/boss/deliveries/worker.ex) and [check configuration](../lib/boss/checks/command.ex) | Pin task criteria, implementation workspace, check configuration and reviewer evidence. An explicit command runs against the candidate. A blank command selects `spec_only`, which verifies Git integrity and delegates criterion assessment to the reviewer. |
+| [Delivery worker](../lib/boss/deliveries/worker.ex) and [check configuration](../lib/boss/checks/command.ex) | Pin task criteria, workspace, check configuration and reviewer evidence. Documentation intake requires an executable command. Ordinary task workflows can use `spec_only` for Git integrity and reviewer assessment without running a project command. |
+| [Spec rework](../lib/boss/deliveries/spec_rework.ex) | Use saved feedback to derive and adopt a revision for an eligible unfinished task. Preserve the owner’s source and exclude the final acceptance task from refinement. |
 | [Integration worker](../lib/boss/deliveries/integration_worker.ex) | Publish the approved SHA, or check and review a merge candidate if the target moved. Reapply the saved check policy after publication and verify the retained checkout before recording Done. A failed postcheck can leave a published commit requiring attention. |
 
 ## Whole-brief acceptance
 
-The final task, **Verify the complete project brief**, depends on every task the planner produced. SQLite binds it to the intake, original source revision and committed documents. Every nonblank source line belongs to a stable range. A plan must retain all ranges. The reviewer receives the original Markdown, the cumulative diff from the intake commit, and actual check output for the candidate. Approval must cover every range, including when an advanced target requires a fresh merge review. Missing evidence can trigger the normal bounded repair cycle. The whole-brief result applies to the exact published SHA after its postcheck.
+The final task, **Verify the complete project brief**, depends on every task the planner produced. An empty plan still creates this task. SQLite binds it to the intake, original source revision and committed documents. BOSS groups every nonblank source line into at most 20 ranges. The final task plan must retain all ranges. The reviewer receives the original Markdown, the cumulative diff from the intake commit and actual check output for the candidate. Approval must cover every range, including when an advanced target requires a fresh merge review. Missing evidence can trigger the normal bounded repair cycle. The whole-brief result applies to the exact published SHA after its postcheck.
 
 On a replan the cumulative diff starts at the new intake commit. Features already present at that commit may have no diff. The check should exercise retained behavior too, especially for a reviewer that can only see supplied evidence.
 
@@ -51,7 +66,7 @@ The owner supplies an executable check for a new documentation Start. That comma
 - **First Start and replay.** BOSS saves the loop choice and parallel setting before planning. Single pass disables a second spec-rework pass. Multiple implementers affect concurrency. Replaying the same authorization keeps those choices.
 - **Later changes to the brief.** Once a versioned project finishes, commit revised documentation on its registered target and choose **Replan changed documentation**. The target must still contain the previous verified publication. The new intake keeps its own source, tasks and verification. Unchanged documents do not authorize a new planner call. Historical requests retain their saved behavior.
 - **Rework of task files.** Reviewer feedback becomes a derived database revision linked to the last observed file. The source file and its frontmatter remain intact. The importer still detects later edits and moves against that file observation.
-- **Blocked work.** When a failed prerequisite holds up the final task, Auto-loop can use its remaining pass to refine that prerequisite and requeue its waiting dependents. Single pass and exhausted repair budgets leave the project blocked. Provider failure, uncertain cleanup or a server restart can also require attention. [Autopilot controls](AUTOPILOT.md) · [Recovery](RECOVERY.md)
+- **Blocked work.** When an eligible Blocked or Needs input prerequisite holds up the final task, Auto-loop can use its remaining pass to refine that prerequisite and requeue its waiting dependents. Single pass and exhausted repair budgets leave unresolved work blocked. Provider failure, uncertain cleanup or a server restart can also require attention. [Autopilot controls](AUTOPILOT.md) · [Recovery](RECOVERY.md)
 
 When both coding and review use Codex on a new request, BOSS selects a reviewer from the saved catalog that differs from the model that wrote the checked candidate. After rejection, the Analytic receives the findings and check evidence. A replacement implementer works from the rejected candidate, then BOSS runs the check and a fresh review. The task history records the return from Review to Planning and Implementation. See [model selection and historical policies](AUTONOMY.md).
 
@@ -69,6 +84,6 @@ rtk proxy asdf exec mix test test/boss/autopilot_native_test.exs --only greenfie
 
 See the [executable acceptance cases](../test/fixtures/greenfield_brief_check.py) and [native end-to-end test](../test/boss/autopilot_native_test.exs). Live-model quality and deployment require separate evidence.
 
-In the November 27 live Codex trial, one brief produced two dependent implementation cards and a final whole-brief card. The published CLI passed independent checks. The final reviewer twice requested evidence that the project's own tests had run because the command pinned at intake omitted test discovery. The trial deadline stopped that card during rework. When planning a staged project, include the checks needed by the final reviewer in the original command and make their output visible once the corresponding files exist. [Minute Clock trial](../.worklog/2026-11-27.md)
+In the [first Minute Clock trial](../.worklog/2026-11-27.md#live-one-brief-trial--minute-clock), two implementation cards reached Done. The final reviewer twice requested evidence that the project's tests had run because the original command omitted test discovery. The trial deadline stopped that card during rework. In the [live Codex rerun](../.worklog/2026-11-27.md#minute-clock-rerun-with-project-test-results) the check reported the test results as the project grew. All three cards reached Done in 9 minutes 3 seconds. A fresh checkout passed 16 CLI cases and eight project tests. This measures one project on macOS.
 
 The [Minute Clock intake check](../test/fixtures/minute_clock_check.py) runs the CLI cases and verbose unittest discovery from the candidate root. It prints the passing test names and count on its default invocation. To reproduce the trial, supply `python3 -B /absolute/path/to/minute_clock_check.py` at documentation intake, with the script outside the generated project. Use the same command with `--final` in a fresh checkout for a strict independent check. The reviewer receives both captured streams. Its saved check ID and output digest identify the exact results used for approval.

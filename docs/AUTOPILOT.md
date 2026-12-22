@@ -1,5 +1,10 @@
 # Autopilot
 
+Use the [software factory guide](README.md) to choose between a product brief
+and one spec per task. **Add project** registers the repository. **Start
+Autopilot** authorizes the batch to run jobs and integrate their results
+automatically. Open **Controls** if the panel is collapsed.
+
 ## Start from project documentation
 
 Add a repository with **Plan tasks from documentation** selected. BOSS suggests
@@ -8,22 +13,25 @@ documentation directory with the folder picker if needed. Leaving the target
 blank creates a local BOSS publication branch at the current commit. The project
 page opens the Autopilot panel with that target. Confirm the project's Reviewer,
 enter a trusted executable check and press **Start Autopilot**. The command
-runs on task candidates, whole-brief acceptance and after publication. Start
-without a command leaves the project idle. The selected **Single pass** or
-**Auto-loop** choice is saved before any planner starts. An implementer pool
-can enable parallel work under either choice. If a prerequisite needs a reviewer
-refinement, Auto-loop can carry its waiting dependents into the remaining pass
-with the original check, reviewer and task selection. A new repository can contain
-just [one committed product brief](../README.md#start-with-one-markdown-file).
+runs on task candidates, whole-brief acceptance and after publication. A blank
+command prevents planning. Start saves the [loop choice](#code-repair-and-spec-rework)
+and whether to run independent jobs in parallel before planning begins.
+
+The target commit must contain [at least one Markdown file](../README.md#start-with-one-markdown-file)
+under the selected folder. Intake reads up to 64 regular UTF-8 `.md` files,
+64 KiB per file and 256 KiB in total. Include only material you want the final
+reviewer to assess. Uncommitted edits in your working directory are invisible
+to this planner.
 
 A read-only planner using your assigned **Analytic** agent (`Codex`, `Claude
 Code`, `Cursor Agent` or `OpenCode`) compares committed Markdown with the code
-at the saved Git base and returns up to 32 outstanding tasks. New Starts pin
-planning version 1: a rejected plan can pass to another saved model or assigned
-Analytic agent, with at most three attempts under one 20-minute deadline. Each
-attempt is saved before execution, with its exact model and source commit;
-terminal receipts retain fixed validation codes, error classes and response
-size, never raw model output. The panel shows this attempt history. BOSS validates the source paths
+at the saved Git base and returns up to 32 outstanding tasks. Planning version 1
+allows at most three attempts under one 20-minute deadline. On a recoverable
+failure, Codex tries a different eligible model. Other planners can use another
+assigned non-Codex Analytic or reuse the original runner. BOSS records the
+source commit and Codex model or other runner ID before each attempt.
+The panel shows the attempts. Receipts retain validation codes, error classes
+and response size without raw model output. BOSS validates the source paths
 and dependency graph, then saves the generated task specifications and batch
 in one transaction. The same Start dispatches the first eligible task. An empty
 plan still creates a final task to verify or repair the application against the whole brief. Original Markdown stays
@@ -36,21 +44,29 @@ cannot truncate a rejected response into acceptance. Only the latest successful
 attempt's validated plan hash can authorize task and batch creation.
 
 Stop, uncertain cleanup, source/target drift, authentication, quota and provider
-protocol errors halt planning. Two distinct models failing during generic startup
+protocol errors halt planning. Two distinct Codex models failing during generic startup
 also stop further calls. Historical planning version 0 keeps its single attempt;
 failed historical requests remain immutable. Replaying a Start returns its saved
 request and does not launch another model. A fresh Start is a new request.
 
-Later task Starts use remaining eligible unfinished cards. After the project
-finishes, commit a revised brief on the publication branch and use **Replan
-changed documentation** for an explicitly authorized new intake. The dashboard
-links to the whole-brief acceptance task and its audit trail. A new task-based Start
-that includes a blocked final task restores its original check and reviewer.
-Queue and direct Start enforce the same saved values. The replan target must
-include the previous whole-brief publication. Existing task-spec projects keep
-their Markdown watcher and ordinary Start unless explicitly converted. A changed target, invalid plan or stopped planner prevents the
-handoff. After a coordinator restart, interrupted planning retains unknown cleanup
-and requires inspection. Planning has a Stop control.
+Use **Stop planning** to withdraw an active intake. A changed target, invalid
+plan or stopped planner prevents the handoff. After a coordinator restart,
+interrupted planning retains unknown cleanup and requires inspection.
+
+### Change a brief after delivery
+
+While cards remain unfinished, a fresh task-based Start uses the eligible
+cards already on the board. If the selection includes the final acceptance
+task, BOSS restores the original check and reviewer. Queue and direct Start
+enforce the same saved values.
+
+Once **Verify the complete project brief** has a verified publication and
+every non-reference task is Done, commit the changed Markdown on the registered
+target. Keep the previous publication in its history and switch off the target
+in every worktree. Choose **Replan changed documentation** with a trusted
+executable check. BOSS compares the new documents with the code and creates
+a separate plan and final task. Unchanged documents do not trigger inference.
+The previous tasks and their evidence remain intact.
 
 ### Correct a project imported in the wrong mode
 
@@ -78,30 +94,34 @@ still determine Done.
 ## Start from existing task specifications
 
 On a project page, open **Autopilot**. The panel shows the project's bound
-Reviewer. Configure it in **Roles & models**. The Implementer plans and writes
-code, and the Analytic handles questions and diagnosis. Supply an executable
-check if required. **Start Autopilot** authorizes
-a fresh snapshot of all eligible present unfinished tasks: New, Failed, Blocked
-and Needs Input, up to 256. Previously failed tasks receive new workflow UUIDs;
+Reviewer. Configure it in **Roles & models**. Supply an executable command
+under **CLI check** to run tests. Leaving it blank selects `spec_only`, which
+checks the candidate's Git identity and relies on the Reviewer for acceptance.
+The check and postcheck stages run no external command in that mode. Tests
+the Implementer may run during development are separate from these stages.
+
+**Start Autopilot** authorizes a fresh snapshot of up to 256 eligible present
+tasks in New, Failed, Blocked or Needs input. Previously failed tasks receive new workflow UUIDs;
 old receipts remain immutable and Done tasks are excluded. Tasks with active work,
 unknown cleanup or unfinished integration are ineligible. The list must still
 match when saved; larger or changed selections are refused, never truncated.
 Historical routing-version-1 batches retain their original New-only snapshot.
-A follow-on spec-rework pass can carry refined tasks and waiting dependents from the saved selection. If the eligible Backlog has changed, the batch stops for a fresh Start.
 
 The saved batch pins each task's revision/version, check configuration, reviewer,
 workflow UUID and integration UUID before effects. A retry of an uncertain Start
 uses the same inputs and UUID. It returns the saved batch even if tasks or sources
 have changed since admission.
 
-The sequential scheduler runs one task at a time. With parallel work enabled,
-ready independent tasks can share the pool up to the saved worker capacity.
-Integration remains exclusive. Only Done satisfies a prerequisite. New starts
-pin the [autonomy policy](AUTONOMY.md): questions and recoverable failures receive
-another model's diagnosis, followed by fresh implementation, checks and review.
-The policy permits five implementation cycles; historical batches retain their
-saved cycle budget and model behavior.
-A Failed, Needs attention or Needs input task with verified cleanup and no
+## How jobs are scheduled
+
+Only Done satisfies a prerequisite. With one Implementer, BOSS works on one
+task at a time. With parallel work enabled, independent tasks can run up to
+the smaller of the enabled Implementer pool and global **Capacity** (1–3 workers,
+default 2). [Overlapping predicted file scopes](WORKFLOW_QUEUE.md#parallel-work-and-integration)
+can delay implementation. Once a candidate is ready, Autopilot waits for
+active peers to settle and integrates one result at a time.
+
+A Failed, Blocked or Needs input task with verified cleanup and no
 integration intent keeps its saved reason while independent tasks continue.
 A shared model/CLI failure stops the batch before another task is admitted;
 unstarted tasks retain their states. This includes typed catalog/provider failures
@@ -113,17 +133,38 @@ a third known-clean target drift and failed integration can still stop the batch
 Autonomy version 1 releases managed unknown-cleanup quarantine after the owned
 worker exits so later members can continue; the interrupted task stays blocked.
 
-The existing [delivery gates](MANAGED_DELIVERIES.md) remain mandatory. Ready is
-not Done: publication and postchecks must succeed for the exact reviewed commit.
-An advanced target requires a new merge candidate, checks and independent review.
-No scheduler action can declare a task Done directly. Completed tasks stay Done;
-eligible blocked or needs-input tasks can receive a bounded spec-rework pass. In specs mode rework creates a derived database revision linked to the underlying source. Newer working-file content is preserved. With Auto-loop enabled and a pass remaining, a failed prerequisite can be refined while its dependents wait. Single pass and exhausted budgets leave the batch blocked. See [delivery architecture](ARCHITECTURE.md).
-
-On a rework pass, each failed or unclear criterion travels with its reviewer evidence and associated issues. The successor requests reuse the saved executable argument list and configuration hash, including empty arguments. If the complete refinement exceeds the 24,000-byte specification limit, the original task stays blocked with its review available. A terminal resolver decision requiring external action stays in Needs input.
-
 The target branch must be free of user checkouts. An early read-only preflight
 refuses a checked-out or unavailable target before any model call. Publication
 checks that condition again. BOSS does not switch your checkout automatically.
+An advanced target requires a fresh candidate, checks and review. Only exact
+publication, passing postchecks and a verified retained checkout satisfy the
+[delivery gates](MANAGED_DELIVERIES.md#explicit-integration-and-done).
+
+## Code repair and spec rework
+
+**Within a task**, both loop choices allow repairs. A recoverable check failure
+or rejected review goes to the Analytic for diagnosis. A fresh implementation
+starts from the rejected candidate, keeps the original criteria and must pass
+checks and review again. [Autonomy version 1](AUTONOMY.md) allows up to five
+implementation cycles and 48 saved stages per delivery. Historical requests
+retain their original budgets.
+
+**Between passes**, **Single pass** stops with any remaining blockers.
+**Auto-loop (up to 2 passes)** permits one additional batch once runnable
+work settles. BOSS can refine a Blocked or Needs input task with confirmed
+cleanup, current source and no integration intent or recorded failure code.
+It appends review findings, evidence and issues, a planning question or
+diagnostic guidance to a new task revision. It records the change in task
+history, adopts that revision and returns the card to Backlog. This uses
+saved feedback and leaves the owner's Markdown and frontmatter intact.
+
+The next pass may include only the refined cards and waiting tasks from
+the original selection. It reuses the reviewer, check arguments and configuration
+hash. A changed selection requires a fresh Start. A changed source or a
+refinement exceeding 24,000 bytes prevents automatic adoption. A confirmed
+external action stays in Needs input. Failed and Done cards do not get
+automatic spec revisions. The final whole-brief task can repair code within
+its delivery, but its original requirements stay fixed across passes.
 
 ## Watch and control
 

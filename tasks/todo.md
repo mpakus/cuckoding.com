@@ -1072,3 +1072,10 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
 ## First GitHub release
 
 - [ ] Publish the versioned macOS candidate from its verified tag commit and compare an independent download with the release checksum. [Release guide](../docs/RELEASE.md#release-from-a-git-tag)
+
+## Software factory documentation — 2026-12-22
+
+- [x] Trace both Markdown modes through scheduling, review, rework and publication.
+  Document the current controls and limits in the [software factory guide](../docs/README.md).
+  [Local verification](../.worklog/2026-12-22.md) covers the blocked and repaired
+  whole-brief outcomes with finite CLI fixtures.

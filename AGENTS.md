@@ -5,6 +5,11 @@
 - Treat `BOSS_PLAN.md` as the product specification for this restart. Read
   `tasks/plan.md`, `tasks/todo.md` and the latest `.worklog/` entry before work.
   Earlier Cuckoding implementations are not requirements for BOSS.
+- Keep the [software factory guide](docs/README.md) aligned with the project
+  controls and verified outcomes. Distinguish committed brief planning from
+  one-file-per-task sync, code repair within a delivery from a second Autopilot
+  pass, and independent review sessions from enforced model separation.
+  Report whole-brief acceptance separately from completed implementation cards.
 - The 2026-11-02 autonomy revision is the development priority: minimize owner
   intervention and time to verified delivery. Ordinary questions and known-clean
   implementation/check/review failures should first receive another model's

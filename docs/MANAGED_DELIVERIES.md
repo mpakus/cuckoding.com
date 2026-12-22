@@ -1,5 +1,19 @@
 # Managed task delivery
 
+Use [Autopilot](AUTOPILOT.md) to let BOSS schedule tasks, repair eligible
+failures and integrate approved results. Use a task's **Start workflow**
+for one immediate delivery or **Queue workflow** to wait for prerequisites
+and capacity. Both task-level actions leave integration to you.
+
+Each job goes through planning, implementation in an isolated worktree,
+a Git snapshot, checks and fresh review. Multiple Implementers can work
+on independent tasks at the same time. Integration runs exclusively.
+Only successful publication, postchecks and retained checkout verification
+at the approved commit allow **Done**. Manual Codex attempts, checks and
+reviews remain advisory.
+
+## Explicit retries from retained work
+
 An explicit owner-local review retry is available through
 `Boss.Deliveries.Retry.start(project_id, blocked_delivery_id, new_command_uuid)`
 (alongside `Retry.start_candidate/5`, `Retry.start_timeout/4` and
@@ -29,16 +43,7 @@ legacy retries stop sooner on unchanged repeated findings. Old deliveries, stage
 never reopened or copied as new success. Ready/Done still require new checks,
 review and exact publication/postchecks through the usual gates.
 
-The task drawer's **Start workflow** runs a managed workflow on macOS:
-plan → implement → snapshot → checks → fresh review → optional fixes. Enter one
-trusted check command first. **Integrate approved result** is a separate explicit
-action. Only successful publication and post-integration checks move the task to
-**Done**. The older manual runs/checks/reviews remain advisory and cannot be
-promoted into this workflow.
-
-Project-level [Autopilot](AUTOPILOT.md) explicitly authorizes automatic integration
-for the saved whole-Backlog batch. It reuses these same stages and gates, running
-one task through Done before starting the next. Ordinary Start/Queue remains manual.
+## Workflow roles
 
 Your assigned **Implementer** (`Codex`, `Claude Code`, `Cursor Agent` or
 `OpenCode`) plans, implements and fixes, and **Analytic** diagnoses questions
@@ -58,8 +63,9 @@ saved review or check receipt without changing the historical event.
 
 When repository sources cannot identify a deliverable or resolve a material
 choice, the planner can return a single clarification question before any
-implementation. A valid retry retains the previous plan's scope. Code defects
-still go through the existing repair cycle and exact candidate review.
+implementation. Under autonomy version 1 the Analytic first tries to resolve
+the question. A valid retry retains the previous plan's scope. Code defects
+go through the repair cycle and a fresh review of the exact candidate.
 
 ## Inputs and stages
 
@@ -87,17 +93,23 @@ Done prerequisites. The queue does not change task state until actual admission.
 Unstarted requests pause after restart and need explicit Resume. See the
 [workflow queue](WORKFLOW_QUEUE.md) for cancellation, source pins and recovery.
 
-The read-only Architect receives original source and returns a bounded, strict
-JSON plan: summary, implementation steps and unique acceptance criteria. Original
-Markdown is never rewritten. The implementation receives source and saved plan in
+The Implementer first works read-only and returns a bounded JSON plan with
+a summary, implementation steps and unique acceptance criteria. The original
+task revision stays intact. The implementation receives source and saved plan in
 a fresh worktree. A private-index snapshot produces an immutable candidate commit
 without modifying the implementation workspace or the user's checkout.
 Planning and implementation also receive the saved check configuration, so they
 can prepare for the exact command before the first check.
 
-The entered command runs without implicit shell expansion, with the same saved
-timeout/output bounds on every candidate. Exit 0 is insufficient: exact HEAD,
-ref, clean index/files and actual tree must still match the candidate. Only a
+New documentation intake and replan require a trusted executable check.
+The final task keeps the check and reviewer from intake. For an ordinary
+task, leaving **Optional CLI check command** blank selects `spec_only`.
+That policy verifies Git integrity and asks the Reviewer to assess the
+criteria. BOSS runs no external command during checks or postchecks in this mode.
+
+An entered command runs without implicit shell expansion, with the same saved
+timeout and output bounds on every candidate. It must exit 0. HEAD, the ref,
+index, files and actual tree must still match the candidate. Only a
 normal process exit with both EOFs, confirmed group cleanup and complete UTF-8
 output can produce passing checks or feedback for a fix.
 
@@ -137,10 +149,11 @@ still compares against the original base, so earlier changes remain in scope.
 
 New admissions pin [autonomy policy version 1 and catalog routing version 2](AUTONOMY.md): up to **five
 implementation/check/review cycles**, with a persisted read-only diagnosis before
-repair and an alternate implementation model. Planning questions and review
-clarifications first go to the resolver; a second model examines a reported
-external prerequisite before owner attention. Exact acceptance criteria remain
-fixed. Known-clean invalid planning/review reports can also enter resolution.
+repair. Codex routing alternates preferred implementation models. Planning
+questions and review clarifications first go to the resolver. BOSS requests
+a second opinion on a reported external prerequisite before owner attention.
+Acceptance criteria remain fixed during the delivery. Invalid planning or
+review reports with confirmed cleanup can also enter resolution.
 Historical version 0 retains **three cycles** and its original immediate refusal
 behavior. Exhausted budgets still retain an honest unfinished result. Changed
 snapshots, truncated/non-UTF8 output, unknown cleanup and Stop do not authorize
@@ -158,7 +171,8 @@ release managed unknown-cleanup quarantine after worker exit without replaying.
 
 ## Explicit integration and Done
 
-Ready waits for **Integrate approved result**. An unchanged target fast-forwards
+After a per-task Start or Queue, Ready waits for **Integrate approved result**.
+Autopilot already has permission to integrate. An unchanged target fast-forwards
 to the **exact reviewed commit**. If the target advanced from the original base,
 BOSS pins its current SHA and constructs a separate merge candidate with two
 parents: that target and the originally approved candidate. It retains the
@@ -232,7 +246,9 @@ preservation, target reservation, exact publication, merge/postcheck repair,
 unknown-cleanup release, multi-agent role retries, configured capacity,
 overlapping scopes and unknown receipt/Repo loss. Bounded opt-in real Codex
 workflows (`rc.1` packaged smoke in `100.875s`; `rc.2` `2026-11-15` Autopilot
-measurement in `~106s`) passed through verified Done; broader multi-task and
-non-Codex live provider acceptance, notarized clean-machine download and Linux
+measurement in `~106s`) passed through verified Done. The later
+[Minute Clock trial](../.worklog/2026-11-27.md#minute-clock-rerun-with-project-test-results)
+covered three cards from a single brief. Broader multi-task and non-Codex
+live provider acceptance, notarized clean-machine download and Linux
 execution remain open. See [release evidence](RELEASE.md) and `.worklog/` for
 exact scope/results.

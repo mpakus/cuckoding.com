@@ -1,13 +1,14 @@
 # Agent discovery and roles
 
-**Detect agents** checks Codex, Cursor Agent, Claude Code, Pi, Hermes and
+On **Agents**, **Scan CLIs** checks Codex, Cursor Agent, Claude Code, Pi, Hermes and
 OpenCode on the running BOSS process's PATH. If you install a CLI or change
 PATH in another shell, restart BOSS from that environment. Cursor Agent uses
 `agent` or its compatibility alias `cursor-agent`.
 
-On macOS, **Open login in Terminal** starts the CLI's interactive sign-in.
-Complete sign-in in that Terminal or its browser flow, then choose
-**Verify & fetch models**. The Linux detector can check executable metadata.
+On macOS, open **+ Connect agent** if the panel is closed and select the
+CLI. For a new sign-in, choose **Authorize in Terminal**. Complete sign-in
+in that Terminal or its browser flow, then choose **Verify & load models**.
+The Linux detector can check executable metadata.
 Catalog refresh and the Terminal login launcher use the macOS runtime.
 
 | Agent | Sign-in | Model choices |
@@ -26,18 +27,26 @@ BOSS displays the incomplete check or unknown sign-in state.
 
 ## Assign a role model
 
-Use **Create role** for a custom role or open Reviewer, Implementer or Analytic.
-Check an available agent, choose a model and, where the selected model offers
-one, choose a reasoning effort. Each change saves that agent's binding. Choosing
-a different model resets its effort to the model default. An unavailable
-binding stays saved and can be removed directly. If a model disappears from the
-catalog, its saved ID remains visible until you choose a replacement.
+Under **Orchestration roles**, choose an authorized agent, an enabled model
+and a reasoning effort where supported. Bind the first choice for each role
+and use **+ Add binding** for more choices. Changes save automatically.
+The **Connected CLI agents** section controls which models appear in the
+selectors. Managed workflows support Codex, Claude Code, Cursor Agent and
+OpenCode. Pi and Hermes are available for discovery only in this workflow.
 
-The roster stores selections for all six agents. Managed execution and review
-currently support Codex, Claude Code, Cursor Agent and OpenCode. Codex uses its
-saved workflow routing policy. Custom roles and Pi and Hermes bindings are
-roster entries. A new workflow selects its Implementer and Analytic from
-supported assigned agents and prefers a distinct Analytic when available.
+Open **Roles & models** on the project to select the active bindings.
+
+| Role | Work |
+| --- | --- |
+| Analytic | Compare the brief with the code, propose tasks and diagnose questions and failures. |
+| Implementer | Plan a task, write code and tests and repair defects. Enable several bindings in the pool to allow [parallel jobs](AUTOPILOT.md#how-jobs-are-scheduled). |
+| Reviewer | Assess a checked candidate against each acceptance criterion. Autopilot shows the project reviewer. A direct task workflow has its own selector. |
+
+An explicit project Analytic takes precedence. Without one, BOSS prefers an
+assigned runner different from the Implementer when available. For new managed
+work where Codex implements and reviews, the [model policy](AUTONOMY.md#model-policy)
+excludes the author’s model from ordinary and merge review. Other combinations
+can share a model even when the roles differ.
 
 ## Probe boundary
 

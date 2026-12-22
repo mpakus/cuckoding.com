@@ -1,7 +1,9 @@
 # Claude in managed review
 
-In a task's workflow form, choose **Claude** as reviewer and enter the trusted
-check command, then **Start workflow**. Your assigned **Implementer** and
+For Autopilot, select a **Claude Code** Reviewer in **Roles & models**.
+For one task, choose **Claude Code** under **Workflow reviewer**, enter a
+trusted command to include test results, then choose **Start workflow**.
+Your assigned **Implementer** and
 **Analytic** roles (`Codex`, `Claude Code`, `Cursor Agent` or `OpenCode`) handle
 planning, implementation/fixes and stuck-question diagnosis; Claude Code can
 also be assigned to those roles while retaining the strict evidence-only review
@@ -11,7 +13,8 @@ incur usage charges. The manual Codex run/check/review flow is unchanged.
 Admission stores the selected reviewer before effects. It cannot change during
 execution or retries: the same command UUID with a different reviewer conflicts.
 Older deliveries remain Codex. Historical labels use the stored reviewer, not
-the current form. Claude failure does not fall back to Codex or start a paid retry.
+the current form. A provider outage stops dispatch. BOSS keeps the selected
+reviewer for fresh reviews during authorized repairs.
 
 ## Evidence and execution boundary
 
@@ -21,11 +24,14 @@ from original base to candidate, check configuration/receipt, complete bounded
 check stdout/stderr and prior feedback. Input is capped at 1 MiB without truncation.
 Candidate identity/tree are checked before and after review as for Codex.
 
-If the target advanced, explicit **Integrate approved result** invokes the saved
+If the target advanced, Autopilot or **Integrate approved result** invokes the saved
 reviewer again on a new merge candidate and may incur additional charges. Claude
 also receives the complete current-target diff, original approval identity and
-new check evidence. The original approval cannot authorize the new merge; there
-is no automatic review retry after target drift or rejection.
+new check evidence. Each merge candidate needs its own approval.
+[Autonomy version 1](AUTONOMY.md) can repair a rejected merge and retarget
+up to twice if the branch advances cleanly during review. These repairs
+require new checks and a fresh review. Legacy version 0 stops on rejection
+or further target drift.
 
 Claude assesses this supplied evidence only. `--tools ""`, `dontAsk`, disabled
 slash commands, empty strict MCP configuration and an MCP deny rule remove model

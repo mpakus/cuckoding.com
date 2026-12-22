@@ -15,7 +15,9 @@ Earlier saved deliveries, queued requests, intakes and Autopilot batches keep
 their original policy and pinned roles. Explicit review, candidate, timeout and
 checkpoint retries preserve their parent's routing, catalog and pinned role
 runners; a fresh Start uses the current role assignments and routing policy.
-Replay never expands an old authorization.
+Replay never expands an old authorization. See the [software factory guide](README.md)
+for setup and [Autopilot](AUTOPILOT.md#code-repair-and-spec-rework) for the
+difference between repairing code and refining a task specification.
 
 When any pinned role on a workflow uses Codex, BOSS runs the fixed metadata command
 `codex --config 'model_provider="openai"' debug models` outside the project before
@@ -28,30 +30,36 @@ owns `:resolve` and documentation `:intake`, and `Reviewer` owns `:review` and
 still pins and validates the Codex resolver profile on `:resolve`. Workflows
 whose pinned `Implementer`, `Analytic` and `Reviewer` are all non-Codex (`Claude
 Code`, `Cursor Agent`, `OpenCode`) skip Codex catalog discovery (`model_catalog`
-stays `{}`) and use the model and reasoning effort configured for each role on
-the **Agents** screen (`Cursor Agent` defaults to `--model auto` and falls back
-once to `auto` on `model_unavailable`). Catalog presence is metadata, not proof
-of account entitlement or a successful inference.
+stays `{}`) and use the configured role settings. The project's **Roles & models**
+choices take precedence over global assignments. Cursor Agent defaults to
+`--model auto` and falls back once to `auto` on `model_unavailable`.
+A catalog entry alone cannot establish
+account entitlement or a successful inference.
 
-| Work | Routing version 2 |
+| Work | Codex routing version 2 |
 | --- | --- |
 | Planning | Saved primary, with Sol and high reasoning preferred when supported |
 | Codex review and merge review | Prefer the saved primary. With peer review enabled, select a different available model when the candidate was implemented by Codex. |
 | First implementation, explicitly small plan | Available Luna, medium when supported; otherwise primary |
 | First implementation, ordinary plan | Primary coding model |
-| Diagnosis / second opinion | Distinct strong model; prefer Astra or Terra and xhigh when supported |
+| Diagnosis / second opinion | Prefer Astra or Terra and xhigh for diagnosis. A second opinion must use a different eligible strong model from the first opinion. |
 | Subsequent implementations | Alternate the saved resolver and primary strong model |
 
 New routing-version-2 admissions also pin `peer_review_version: 1`. When Codex implements and reviews a candidate, both ordinary review and review after a merge exclude the model that implemented that cycle. The remaining eligible model comes from the saved catalog. If none qualifies, the delivery stops for model availability. A replacement implementation gets its own fresh review. Each stage records the selected profile before invoking the CLI.
 
-The policy follows a documentation intake into its batch, queued requests and deliveries. A second Auto-loop pass or explicit retry inherits its originating policy. Historical admissions use version 0 and retain their original reviewer selection. Configured Claude, Cursor and OpenCode roles keep their chosen runners and model settings.
+The policy follows a documentation intake into its batch, queued requests and deliveries. A second Auto-loop pass or explicit retry inherits its originating policy. Historical admissions use peer review version 0 and retain their original reviewer selection.
 
-Supported identities are `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-luna`,
+For Claude Code, Cursor Agent and OpenCode, separate sessions can still use the
+same underlying model. Choose distinct bindings when model separation matters.
+The [author exclusion](../lib/boss/deliveries/peer_review.ex) applies specifically
+to Codex implementing and reviewing the same cycle.
+
+Supported Codex identities are `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-luna`,
 `gpt-5.6-sol`, `gpt-5.6-terra` and `gpt-5.6-luna`. Requested 6-series roles are
 preferred where advertised; an installed CLI advertising only the supported
 5.6-series uses those exact IDs. Hidden models, unknown aliases and CLI defaults
 are not substitutes. At least two distinct supported strong models are required.
-Every call's exact model and effort are saved before execution.
+BOSS saves the selected Codex model and effort before execution.
 
 The planner may classify a task as small only when its change is narrow and
 straightforward. Model choice does not change filesystem permissions, the selected
@@ -83,8 +91,8 @@ An initial planner question is followed by resolution and a fresh plan. Once
 acceptance criteria exist, a replan must preserve their exact strings. A failed
 check or rejected review retains its candidate and complete transient feedback;
 the next implementation starts in a fresh worktree and is checked and reviewed
-again. A repeated failure does not immediately terminate a version 1 delivery:
-the implementation model changes before the remaining attempt budget is used.
+again. Version 1 can continue after repeated failures within budget. Codex
+routing alternates preferred models. Other Implementers can reuse their binding.
 
 A confirmed implementation-process failure retains its workspace, including
 partial edits. Diagnosis uses a new read-only workspace at that attempt's saved
@@ -94,9 +102,8 @@ also recognizes a typed semantic error with natural exit zero; exit zero alone i
 not successful delivery.
 
 Version 1 allows at most five implementation cycles and forty-eight persisted stages.
-The second opinion must use a different eligible strong model. Its attempts are
-bounded as well. The budget prevents an unresolved task
-from consuming models indefinitely; independent eligible tasks can still proceed.
+A recoverable diagnosis can receive a second opinion. Independent eligible
+tasks can still proceed when a task exhausts its budget with known cleanup.
 Legacy version 0 keeps its original three-cycle/twenty-stage behavior.
 
 The resolver cannot change acceptance criteria, fabricate credentials, invent
@@ -106,9 +113,11 @@ After both opinions, a genuinely unavailable external action is reported precise
 The workflow remains unfinished when intervention is required.
 
 This recovery loop covers managed delivery planning, implementation, checks and
-review. New documentation intakes separately pin planning version 1: up to three
-read-only attempts under one 20-minute deadline, with persisted model/source pins,
-typed validation receipts and a distinct strong model after a recoverable failure.
+review. New documentation intakes separately pin planning version 1 with up to
+three read-only attempts under one 20-minute deadline. BOSS saves the source
+commit, selected model or runner and validation receipts. After a recoverable
+failure Codex chooses a different eligible strong model. Non-Codex intake can
+use another assigned non-Codex Analytic or repeat the original runner.
 The original documents and fixed failure diagnosis guide the replacement plan.
 The latest valid plan hash binds task creation; historical planning version 0 and
 failed requests are unchanged. Stop, unknown cleanup, drift and shared provider
@@ -117,11 +126,10 @@ failures halt this bounded loop. See [Autopilot](AUTOPILOT.md).
 If a task needed an ordinary review repair, later integration follows the saved approval for the repaired candidate. After target drift, the new merge uses the original review named by the interrupted merge review. A failed postcheck follows the publication back to its approving review and plan. Earlier rejected reviews remain available in history.
 
 A merge conflict on an autonomy version 1 delivery keeps the original approval.
-Another model repairs from the current target in a fresh worktree. A fresh
-integration review that requests changes sends that merge to the same debate:
-another model diagnoses it, a new implementation is checked, and only an
-approved descendant is published. Fresh checks
-and a new review must approve that descendant before publication. Publication
+The Implementer repairs from the current target in a fresh worktree. If the
+merge reviewer requests changes, the Analytic diagnoses them and the
+Implementer repairs the merge. The new candidate must pass fresh checks
+and a new review before publication. Publication
 still uses compare-and-swap from the recorded target, and only the new commit
 can move the branch. If the target moves during review (at most twice) and still
 descends from the saved base, integration merges again against that new tip.
@@ -154,10 +162,10 @@ The first stage validates and adopts the exact retained plan. Its typed
 `retained_plan` outcome is source provenance, with no invented model, process exit,
 EOF or approval. A saved snapshot intent precedes capture of the retained files
 through a private Git index. A fresh check worktree runs the original command.
-Complete check evidence and the captured commit go to a distinct model for
+Complete check evidence and the captured commit go to the Analytic for
 resolution before a fresh implementation workspace is created at that commit.
-The first replacement uses a different eligible strong model from the timed-out
-executor. Timeout does not establish that a model is unavailable.
+For a timed-out Codex implementation, the first replacement excludes the
+original model. Timeout does not establish that a model is unavailable.
 
 Within this policy, another confirmed implementation timeout can preserve progress
 through the same snapshot/check/resolution path. Five implementation cycles and
@@ -181,7 +189,7 @@ request from an eligible terminal retained implementation/checkpoint. It saves
 same command UUID replays the saved child without another execution.
 
 The source candidate is revalidated, captured into a fresh worktree, and checked
-again before a distinct model diagnoses it. A check timeout is eligible only with
+again before the Analytic diagnoses it. A check timeout is eligible only with
 actual termination, both stream closures, known process-group cleanup and a fresh
 unchanged-candidate verification. Its receipt stays a timeout with incomplete
 output. Diagnosis receives no fabricated output or hash. This new policy also
@@ -224,8 +232,9 @@ root completed `plan → implement → snapshot → check → review → publish
 post_check → Done` in **~106s** with zero mid-run owner intervention (while a
 prior Claude Code `2.1.142` attempt verified typed `provider_rate_limit` fast-stop
 in ~3s on `$0` credit balance; see [`.worklog/2026-11-15.md`](../.worklog/2026-11-15.md)).
-Multi-task backlogs, documentation-mode live intake, and non-Codex live paid
-end-to-end measurements remain separate opt-in gates.
+The [November 27 live Codex rerun](../.worklog/2026-11-27.md#minute-clock-rerun-with-project-test-results)
+completed two dependent tasks and whole-brief acceptance from one committed
+document. Broader workload and non-Codex live measurements remain opt-in.
 
 Project commands run without the four launcher-owned defaults `MIX_ENV`, `PORT`,
 `PHX_SERVER` and `BOSS_DATA_DIR`. Explicit per-child environment overrides still
@@ -243,7 +252,7 @@ the terminal task event, original model catalog and saved workspace. Existing
 requests retain their original policy.
 
 The worker saves capture intent, snapshots the retained workspace and executes
-the original check. A different model diagnoses the fresh result. The next
+the original check. The Analytic diagnoses the fresh result. The next
 implementation starts from that commit. Fresh review, exact publication and
 post-publication checks still govern Done. A repeated provider failure stops
 dispatch.

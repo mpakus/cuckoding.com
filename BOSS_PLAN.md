@@ -15,9 +15,21 @@
 > policy. See [docs/AUTONOMY.md](docs/AUTONOMY.md) for the implementation contract
 > and its verified acceptance scope.
 
-The [implemented delivery architecture](docs/ARCHITECTURE.md) describes the registration prerequisites, current autonomy limits and executable greenfield acceptance.
+The [software factory guide](docs/README.md) maps this plan to the current
+macOS controls. The original journey and roadmap below use the early role
+names and proposed defaults. See [delivery architecture](docs/ARCHITECTURE.md)
+and [model policy](docs/AUTONOMY.md) for the implemented roles and limits.
 
 ## 1. Vision
+
+The goal is a software factory where the owner defines the desired behavior
+and BOSS manages the work through verified delivery. Measure success by how
+often the **whole brief** passes without owner intervention after Start.
+The current macOS workflow requires a Git project, configured agents and a
+trusted executable check for documentation intake. The owner authorizes
+the run once. BOSS schedules the jobs, repairs recoverable defects, refines
+eligible task specs within budget and verifies the original brief on the
+local delivery branch.
 
 **Boss** is a small, local-first application that coordinates coding agents already installed on a developer's computer. The user supplies Markdown specifications; Boss turns them into tasks, delegates planning and coding to agents, verifies deliverables, runs independent reviews, and tracks progress on a clean Kanban board.
 
