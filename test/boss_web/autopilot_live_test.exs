@@ -398,6 +398,42 @@ defmodule BossWeb.AutopilotLiveTest do
            ) == 1
   end
 
+  test "Autopilot does not describe a verified delivery using an earlier CLI receipt", c do
+    success = %{
+      kind: "review",
+      status: "finished",
+      note: "Codex finished. Changes are unverified."
+    }
+
+    dom =
+      flow_fixture(c, [
+        {"done",
+         [
+           success,
+           %{kind: "publish", status: "finished"},
+           %{kind: "post_check", status: "finished"}
+         ]},
+        {"ready_to_merge", [success]}
+      ])
+
+    assert [%{"note" => nil}, %{"note" => nil}] = flow_data(dom)["items"]
+    pixel = LazyHTML.query(dom, "#autopilot-pixel-#{c.first.task.id}")
+    assert LazyHTML.attribute(pixel, "title") == ["Done"]
+    assert LazyHTML.attribute(pixel, "aria-label") == ["1. #{c.first.task.title}. Done"]
+  end
+
+  test "Autopilot keeps the current failure reason and drops it once rework starts", c do
+    failure = %{kind: "implement", status: "failed", note: "Implementation timed out."}
+
+    dom =
+      flow_fixture(c, [
+        {"failed", [failure]},
+        {"planning", [failure, %{kind: "resolve", status: "running"}]}
+      ])
+
+    assert [%{"note" => "Implementation timed out."}, %{"note" => nil}] = flow_data(dom)["items"]
+  end
+
   test "Autopilot links an attention task while a peer actively diagnoses its work", c do
     for status <- ~w(needs_input blocked failed interrupted) do
       dom =

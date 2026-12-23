@@ -16,6 +16,9 @@
   setup available for inspection and require a separate Autopilot Start.
   Show whole-brief publication only from the saved Done, postcheck, publication,
   approved review and matching check for the exact commit.
+  For live acceptance, verify the submitted brief on the original checkout
+  and run the pinned check in a separate detached checkout of the published
+  SHA. Record time to whole-brief Done and keep the delivery branch free.
 - The 2026-11-02 autonomy revision is the development priority: minimize owner
   intervention and time to verified delivery. Ordinary questions and known-clean
   implementation/check/review failures should first receive another model's

@@ -1,6 +1,35 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import {hitTestPixel, layoutPipeline} from "../assets/js/autopilot_flow.mjs"
+import {AutopilotFlowCanvas, hitTestPixel, layoutPipeline} from "../assets/js/autopilot_flow.mjs"
+
+test("a stationary pointer follows saved task updates and drops a removed task", () => {
+  const peer = {task_id: 1, title: "First", state: "current", label: "Testing"}
+  const task = {task_id: 2, title: "Second", state: "failed", label: "Failed", note: "Timed out"}
+  const hook = {
+    ...AutopilotFlowCanvas,
+    el: {dataset: {}},
+    stageHost: {style: {}},
+    renderer: {setSize() {}},
+    camera: {updateProjectionMatrix() {}},
+    tooltip: {},
+    populateScene() {},
+    syncLoop() {}
+  }
+  hook.el.dataset.flow = JSON.stringify({items: [peer, task]})
+  hook.rebuild()
+  hook.hovered = hook.layout.pixels[1]
+  assert.match(hook.tooltip.textContent, /Timed out/)
+
+  hook.el.dataset.flow = JSON.stringify({items: [peer, {...task, state: "done", label: "Done", note: null}]})
+  hook.updated()
+  assert.equal(hook.tooltip.textContent, "#2 Second (Done)")
+  assert.equal(hook.hovered, hook.layout.pixels[1])
+
+  hook.el.dataset.flow = JSON.stringify({items: [peer]})
+  hook.updated()
+  assert.equal(hook.hovered, null)
+  assert.equal(hook.tooltip.textContent, "#1 First (Testing)")
+})
 
 test("layoutPipeline maps stages, active routing, and task pixels cleanly", () => {
   const payload = {

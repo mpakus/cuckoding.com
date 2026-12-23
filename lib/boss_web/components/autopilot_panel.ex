@@ -871,15 +871,16 @@ defmodule BossWeb.AutopilotPanel do
 
   defp flow_item(item, project_id) do
     status = item.delivery_status || item.request_status
+    state = pixel_state(status)
 
     %{
       task_id: item.task_id,
       position: item.position,
       title: item.title,
       label: label(status),
-      state: pixel_state(status),
+      state: state,
       stage: item_stage(item, status),
-      note: item_note(item),
+      note: if(state == "failed", do: failure_note(item)),
       href: ~p"/projects/#{project_id}/tasks/#{item.task_id}"
     }
   end
@@ -910,14 +911,15 @@ defmodule BossWeb.AutopilotPanel do
     end
   end
 
-  defp item_note(item) do
-    item
-    |> Map.get(:stages, [])
-    |> Enum.reverse()
-    |> Enum.find_value(fn stage ->
-      text = Map.get(stage, :note)
-      if is_binary(text) and String.trim(text) != "", do: String.trim(text)
-    end)
+  defp failure_note(item) do
+    case List.last(Map.get(item, :stages, [])) do
+      %{status: status, note: note} when status in ~w(failed interrupted) and is_binary(note) ->
+        text = String.trim(note)
+        if text != "", do: text
+
+      _ ->
+        nil
+    end
   end
 
   defp agent_name(id) do

@@ -170,13 +170,16 @@ its delivery, but its original requirements stay fixed across passes.
 
 ## Watch and control
 
-The Autopilot panel renders a live Three.js pixel pipeline (`Backlog`, `Plan`,
-`Implement`, `Check`, `Review`, `Diagnose`, `Integrate`, `Done`, `Needs input`
-and `Stopped`) that honors `prefers-reduced-motion`, paired
-with accessible stage counts and links to each task's details, plan, reviewer
-findings and saved stages. The board refreshes as tasks move. Active and paused
-batches reopen their controls after a browser reload. Closing the browser does
-not stop the workers.
+The Autopilot panel shows **Plan**, **Diagnose**, **Write**, **Check**,
+**Review** and **Integrate**. Hover over a task square to follow its current
+status, or open its link to inspect the plan, reviewer findings and saved
+stages. A task needing attention can show a diagnostic from its latest failed
+or interrupted stage. The readout drops that message when work resumes. Open
+**Previous batch** to inspect a completed run.
+
+The diagram respects reduced motion preferences. The counts and task links
+also work without WebGL. Active and paused batches reopen their controls after
+a browser reload. Closing the browser leaves the workers running.
 
 If the Start reply cannot be confirmed, BOSS keeps the original request and its
 inputs. A current read of that exact saved batch confirms admission and restores

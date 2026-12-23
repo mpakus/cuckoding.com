@@ -305,6 +305,9 @@ export const AutopilotFlowCanvas = {
     this.camera.updateProjectionMatrix()
 
     this.layout = layoutPipeline(this.payload, width, height)
+    if (this.hovered) {
+      this.hovered = this.layout.pixels.find(pixel => pixel.taskId === this.hovered.taskId) || null
+    }
     this.populateScene()
     this.updateReadout(this.hovered || this.layout.focus)
     this.syncLoop()

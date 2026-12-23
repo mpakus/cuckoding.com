@@ -106,6 +106,21 @@ ranges covered by review and model IDs when recorded. A range can contain
 several requirements. The result applies to that exact commit, even if the
 branch moves later.
 
+For a **New project**, the folder you picked can still show only the brief on
+`main`. BOSS publishes to the local delivery branch and leaves your checkout
+alone. To try the accepted version, copy the full published commit from
+**Whole-brief acceptance**. From the project folder, replace `<published-SHA>`
+below and choose an unused sibling directory.
+
+```sh
+git worktree add --detach ../verified-project <published-SHA>
+cd ../verified-project
+git rev-parse HEAD
+```
+
+Compare the printed commit with the panel, then run your check there.
+This keeps the delivery branch available for later Autopilot work.
+
 To change the product after completion, commit the revised brief on the
 registered target, free that branch and select **Replan changed documentation**.
 The panel follows the latest planning request. If replanning fails, open the

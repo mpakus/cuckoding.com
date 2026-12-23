@@ -1093,3 +1093,11 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
   updated lock with local Hex and npm audits and the affected test suites.
 - [x] Reproduce the Task Prompt queue poll left on the global Manager and
   verify test isolation with CI seed 147134 in fresh VMs.
+
+## Live software factory acceptance — 2026-12-23
+
+- [x] Run [TinySpan](../.worklog/2026-12-23.md#tinyspan-live-acceptance)
+  from a new project through whole-brief Done using real Codex models. Match
+  the publication to the reviewed checks and rerun them in a fresh checkout.
+- [x] Reproduce and fix stale CLI notes and hover text in the Autopilot
+  diagram. Reopen the completed batch and verify both Done labels.

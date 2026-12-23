@@ -76,6 +76,15 @@ The [Paradev engineering review](PARADEV.md) maps prompt context, workspace read
 
 ## Acceptance evidence
 
+In the [TinySpan live run](../.worklog/2026-12-23.md#tinyspan-live-acceptance)
+on macOS, a single dashboard Start produced one implementation task and one
+whole-brief task. Codex used `gpt-6.1-sol` for planning and implementation
+and `gpt-6-astra` for both reviews. The final task reached Done after
+7 minutes 35 seconds without owner intervention. A fresh checkout of the
+published commit passed 41 CLI cases and six generated tests. A separate
+in-process check exercised all 2,073,600 valid time pairs. Both reviews
+approved the first candidate. The repair cases below use controlled responses.
+
 The native macOS test starts with an empty folder. The same bootstrap used by **New project** creates exactly one committed file, `docs/product.md`. It specifies a greeting CLI with a default greeting, a name containing a space, and an error for extra arguments. A trusted check outside the repository asserts exit status, stdout and stderr for all three. The test runs that check in a fresh checkout of the exact published SHA and inspects the independent review, postcheck and retained checkout.
 
 `Boss.Projects.BriefResult` counts implementation tasks in the original authorized batch, even during a later pass. For a completed brief it follows the final postcheck back to publication, the approved review and its check. The panel shows the saved SHA and source coverage only when the evidence agrees. The repair fixture starts with a passing one-test suite. After review and reimplementation, Python discovers three passing tests and the independent checker verifies the same published commit.
