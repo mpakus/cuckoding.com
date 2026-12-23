@@ -435,8 +435,7 @@ defmodule BossWeb.HomeLive do
           </div>
           <p class="text-xs leading-relaxed text-muted">
             BOSS commits <code class="text-body">docs/product.md</code>
-            on <code class="text-body">main</code>
-            in the new local repository.
+            on <code class="text-body">main</code> in the new local repository.
             Choose a check and click Start Autopilot when you’re ready to run the agents.
           </p>
           <p :if={@create_error} role="alert" class="text-xs text-danger">{@create_error}</p>

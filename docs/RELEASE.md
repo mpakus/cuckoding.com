@@ -375,7 +375,7 @@ restore must not silently discard work created after the backup.
 |---|---|
 | Full regression | All application tests pass on the final source/dependency tree (`0.1.0-rc.2` `e757fa1`: 910 passed, 1 Linux-only skipped; rerun after newer source/migration commits). |
 | Package | Actual unpacked startup, unlock/assets, native helper, host-tool PATH handoff and durable restart with bundled runtime; checksum and provenance (`e757fa1` verified). |
-| Dependency audit | Hex and npm audits must pass without suppressing findings. The November 27 lock updates Phoenix to `1.8.17`, LiveView to `1.2.15` and DBConnection to `2.10.3`, retaining the Phoenix.HTML, Bandit, Ecto and Plug fixes. |
+| Dependency audit | Hex and npm audits must pass without suppressing findings. The December 22 lock uses Phoenix `1.8.19`, LiveView `1.2.18`, Plug `1.21.0`, HPAX `1.1.1`, Decimal `3.2.1` and YAML Elixir `2.13.1`, retaining the earlier DBConnection, Phoenix.HTML, Bandit and Ecto fixes. |
 | Clean-machine macOS | Supported architecture/OS acceptance from a stapled quarantined download with user-installed Git and CLI; actual folder chooser and provider workflow (**open**). |
 | Provider | `rc.1` `9596162` passed one packaged Codex smoke (`100.875s`); `rc.2` (`2026-11-15`) passed one live paid Codex `0.166.0` Autopilot task through `Done` (`~106s`). Multi-task/intake and non-Codex paid provider runs remain separate opt-in gates. |
 | Distribution | Apache-2.0 and 45+ third-party notices (`Tailwind-LICENSE`, `Three-LICENSE`, OTP/OpenSSL/Hex) included; local Developer ID signing and signed-payload smoke verified on `rc.2` `e757fa1`. Notarization (`Accepted`), copy-only stapling and Gatekeeper acceptance remain **open** (`BOSS-018e`). |

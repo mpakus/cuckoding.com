@@ -1089,3 +1089,5 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
 - [x] Exercise the complete flow in Chrome with a simulated picker and finite
   agent CLI. Verify review rejection, a replacement implementation and three
   passing cases on the published SHA. [Evidence](../.worklog/2026-12-22.md#software-factory-implementation)
+- [x] Resolve the six packages flagged in the first push audit. Verify the
+  updated lock with local Hex and npm audits and the affected test suites.

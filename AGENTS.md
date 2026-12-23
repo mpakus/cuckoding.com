@@ -83,9 +83,10 @@
   clean-machine, signing, provider, Linux or remote-CI acceptance.   Never hide
   dependency advisories or publish a prerelease as stable; see docs/RELEASE.md.
   Keep the direct Phoenix.HTML requirement at or above 4.4.0 for CVE-2026-117645,
-  Ecto at or above 3.14.3 for CVE-2026-118391, and Plug at or above 1.20.4 for
-  CVE-2026-120287. Keep Phoenix at or above 1.8.17 and LiveView at or above
-  1.2.14 on their current minor lines. Verify the transitive DBConnection lock
+  Ecto at or above 3.14.3 for CVE-2026-118391, and Plug at or above 1.21.0.
+  Keep the separate multipart file and in-memory limits explicit. Keep Phoenix
+  at or above 1.8.19, LiveView at or above 1.2.18 and YAML Elixir at or above
+  2.13.1 on their current minor lines. Verify the transitive DBConnection lock
   resolves to 2.10.3 or later with the release workflow's Hex audit.
   Seed historical migration fixtures against their old schema. Apply independent
   schema additions before calling current contexts without advancing the migration
