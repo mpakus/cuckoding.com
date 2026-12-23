@@ -242,7 +242,12 @@ defmodule BossWeb.ProjectLiveTest do
     assert %{
              status: "finished",
              batch_id: batch,
-             brief_task: %{id: brief_id},
+             brief_task: %{
+               id: brief_id,
+               implementation_done: 0,
+               implementation_total: 2,
+               publication: nil
+             },
              start_policy: %{"spec_loop" => false, "parallel" => false}
            } = Intake.latest(project.id)
 
@@ -255,6 +260,10 @@ defmodule BossWeb.ProjectLiveTest do
 
     assert tasks |> Enum.reject(&(&1.task_id == brief_id)) |> Enum.map(& &1.title) |> Enum.sort() ==
              ["one", "two"]
+
+    render_async(view, 2_000)
+    assert has_element?(view, "#autopilot-brief-progress", "0/2 implementation tasks done")
+    refute has_element?(view, "#autopilot-brief-publication")
 
     assert has_element?(
              view,

@@ -3,7 +3,7 @@ defmodule Boss.Projects.Intake do
   import Ecto.Query
   alias Boss.{Deliveries, Projects, Repo, Runs}
   alias Boss.Deliveries.{Autopilot, AutopilotBatch}
-  alias Boss.Projects.{Project, Spec}
+  alias Boss.Projects.{BriefResult, Project, Spec}
   alias Boss.Projects.Intake.{Attempts, Planner, Request}
 
   def start(project, command, text, reviewer, server_or_loop \\ Runs.Manager)
@@ -49,16 +49,11 @@ defmodule Boss.Projects.Intake do
   defp with_brief_status(%Request{start_policy: nil} = request), do: request
 
   defp with_brief_status(request) do
-    brief_task =
-      Repo.one(
-        from a in "project_brief_tasks",
-          join: t in Boss.Tasks.Task,
-          on: t.id == a.task_id,
-          where: a.intake_id == ^request.id,
-          select: %{id: t.id, state: t.state}
-      )
-
-    %{request | replan_source_id: replan_source(request.project_id), brief_task: brief_task}
+    %{
+      request
+      | replan_source_id: replan_source(request.project_id),
+        brief_task: BriefResult.read(request)
+    }
   end
 
   defp replan_source(project) do
