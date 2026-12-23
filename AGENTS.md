@@ -444,7 +444,9 @@
   Accept mkdir EEXIST only after fresh lstat confirms a real directory; preserve
   existing modes and reject files/symlinks. Propagate failed chmod. Keep UUID
   scratch/report directories exclusive. Test Manager timers must end before their
-  Sandbox owner. Fixture teardown removes every registry alias owned by its exact
+  Sandbox owner. Use a test-supervised Manager with its own registry for Task
+  Prompt queue actions. Cancellation can leave an earlier poll scheduled.
+  Fixture teardown removes every registry alias owned by its exact
   worker PIDs and resets both queue cursors; never rescue ownership errors in
   production to hide fixture leaks.
 - Shared Sandbox's single checkout is not a real two-connection concurrency pool.

@@ -657,6 +657,10 @@ defmodule Boss.TaskPromptTest do
   test "queues/cancels workflows and resumes/resets tasks using explicit check command", %{
     doc_project: project
   } do
+    # A poll already scheduled for a waiting request can outlive cancellation.
+    # ExUnit stops this Manager before the shared Sandbox owner exits.
+    manager = start_supervised!({Boss.Runs.Manager, name: nil, registry: __MODULE__.Active})
+
     # Keep this request queued while the prompt exercises cancellation.
     {:ok, _} =
       Projects.record_spec(project.id, %{
@@ -693,7 +697,7 @@ defmodule Boss.TaskPromptTest do
             }
           ]
         },
-        %{check_command: "mix 'unterminated", reviewer: "codex"}
+        %{check_command: "mix 'unterminated", reviewer: "codex", server: manager}
       )
 
     assert [%{status: :failed, detail: detail}] = blocked_receipt.results
@@ -762,12 +766,13 @@ defmodule Boss.TaskPromptTest do
             }
           ]
         },
-        %{check_command: "mix test", reviewer: "codex"}
+        %{check_command: "mix test", reviewer: "codex", server: manager}
       )
 
     assert Enum.all?(queued_receipt.results, &(&1.status == :applied))
     final_task = Repo.get!(Task, task.id)
     assert final_task.state == "new"
     assert final_task.attention_reason == nil
+    assert :sys.get_state(Boss.Runs.Manager).queue_timer == nil
   end
 end

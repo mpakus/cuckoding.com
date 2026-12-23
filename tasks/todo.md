@@ -1091,3 +1091,5 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
   passing cases on the published SHA. [Evidence](../.worklog/2026-12-22.md#software-factory-implementation)
 - [x] Resolve the six packages flagged in the first push audit. Verify the
   updated lock with local Hex and npm audits and the affected test suites.
+- [x] Reproduce the Task Prompt queue poll left on the global Manager and
+  verify test isolation with CI seed 147134 in fresh VMs.
