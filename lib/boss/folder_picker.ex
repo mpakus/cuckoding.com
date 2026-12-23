@@ -5,8 +5,9 @@ defmodule Boss.FolderPicker do
   def start_link(opts),
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
 
-  def choose(kind, initial \\ nil, server \\ __MODULE__) when kind in [:repository, :specs],
-    do: GenServer.call(server, {:choose, kind, initial}, :infinity)
+  def choose(kind, initial \\ nil, server \\ __MODULE__)
+      when kind in [:repository, :specs, :new_project],
+      do: GenServer.call(server, {:choose, kind, initial}, :infinity)
 
   @impl true
   def init(opts) do
@@ -135,9 +136,11 @@ defmodule Boss.FolderPicker do
 
   defp command(kind, initial) do
     title =
-      if kind == :repository,
-        do: "Choose a Git repository for BOSS",
-        else: "Choose the specs folder for BOSS"
+      case kind do
+        :repository -> "Choose a Git repository for BOSS"
+        :specs -> "Choose the specs folder for BOSS"
+        :new_project -> "Choose an empty folder for the new BOSS project"
+      end
 
     initial = if is_binary(initial) and File.dir?(initial), do: initial, else: System.user_home!()
 

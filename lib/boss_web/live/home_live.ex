@@ -13,6 +13,11 @@ defmodule BossWeb.HomeLive do
        stats: project_stats(projects),
        form: to_form(Projects.change_project()),
        folders: %{"root_path" => nil, "specs_path" => nil},
+       project_mode: "connect",
+       new_folder: nil,
+       selection_id: nil,
+       brief: "",
+       create_error: nil,
        picking: nil,
        message: nil,
        duplicate?: false
@@ -20,12 +25,67 @@ defmodule BossWeb.HomeLive do
   end
 
   @impl true
+  def handle_event("project_mode", %{"mode" => mode}, %{assigns: %{picking: nil}} = socket)
+      when mode in ["connect", "new"] do
+    {:noreply, assign(socket, project_mode: mode, message: nil)}
+  end
+
+  def handle_event("project_mode", _, socket), do: {:noreply, socket}
+
+  def handle_event(
+        "draft_brief",
+        %{"new_project" => %{"brief" => brief}},
+        %{assigns: %{project_mode: "new"}} = socket
+      )
+      when is_binary(brief) do
+    {:noreply, assign(socket, brief: brief)}
+  end
+
+  def handle_event("draft_brief", _, socket), do: {:noreply, socket}
+
+  def handle_event(
+        "create_project",
+        %{"new_project" => %{"brief" => brief, "selection_id" => id}},
+        %{assigns: %{project_mode: "new", picking: nil, new_folder: folder, selection_id: id}} =
+          socket
+      )
+      when is_binary(id) and is_binary(folder) and is_binary(brief) do
+    case Projects.Bootstrap.create(folder, brief) do
+      {:ok, project} ->
+        {:noreply, push_navigate(socket, to: ~p"/projects/#{project.id}")}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, brief: brief, create_error: create_error(reason))}
+    end
+  end
+
+  def handle_event("create_project", _, socket),
+    do:
+      {:noreply,
+       assign(socket, create_error: "Confirm the selected folder before creating a project.")}
+
+  def handle_event(event, _, %{assigns: %{project_mode: "new"}} = socket)
+      when event in ["create", "validate"],
+      do: {:noreply, socket}
+
   def handle_event("validate", %{"project" => attrs}, socket) do
     changeset = %{Projects.change_project(project_attrs(socket, attrs)) | action: :validate}
     {:noreply, assign(socket, form: to_form(changeset), message: nil, duplicate?: false)}
   end
 
-  def handle_event("choose_folder", %{"kind" => kind}, %{assigns: %{picking: nil}} = socket)
+  def handle_event(
+        "choose_folder",
+        %{"kind" => "new-project"},
+        %{assigns: %{project_mode: "new", picking: nil}} = socket
+      ) do
+    pick_folder(socket, :new_project, socket.assigns.new_folder)
+  end
+
+  def handle_event(
+        "choose_folder",
+        %{"kind" => kind},
+        %{assigns: %{project_mode: "connect", picking: nil}} = socket
+      )
       when kind in ["repository", "specs"] do
     root = socket.assigns.folders["root_path"]
 
@@ -40,12 +100,7 @@ defmodule BossWeb.HomeLive do
           else: root
 
       initial = if is_binary(initial) and File.dir?(initial), do: initial, else: root
-      picker = Application.get_env(:boss, :folder_picker_server, Boss.FolderPicker)
-
-      {:noreply,
-       socket
-       |> assign(picking: kind, message: nil)
-       |> start_async(:folder_picker, fn -> Boss.FolderPicker.choose(kind, initial, picker) end)}
+      pick_folder(socket, kind, initial)
     end
   end
 
@@ -83,6 +138,14 @@ defmodule BossWeb.HomeLive do
   end
 
   @impl true
+  def handle_async(
+        :folder_picker,
+        {:ok, {:ok, path}},
+        %{assigns: %{picking: :new_project}} = socket
+      ) do
+    {:noreply, assign(socket, new_folder: path, selection_id: Ecto.UUID.generate(), picking: nil)}
+  end
+
   def handle_async(:folder_picker, {:ok, {:ok, path}}, socket) do
     folders =
       if socket.assigns.picking == :repository,
@@ -118,8 +181,32 @@ defmodule BossWeb.HomeLive do
           "Could not open or read the folder dialog. Try again."
       end
 
-    {:noreply, assign(socket, picking: nil, message: message)}
+    key = if socket.assigns.picking == :new_project, do: :create_error, else: :message
+    {:noreply, socket |> assign(:picking, nil) |> assign(key, message)}
   end
+
+  defp pick_folder(socket, kind, initial) do
+    picker = Application.get_env(:boss, :folder_picker_server, Boss.FolderPicker)
+
+    {:noreply,
+     socket
+     |> assign(picking: kind, message: nil, create_error: nil)
+     |> start_async(:folder_picker, fn -> Boss.FolderPicker.choose(kind, initial, picker) end)}
+  end
+
+  defp create_error(:invalid_brief),
+    do: "Enter a nonblank UTF-8 Markdown brief up to 64 KiB without NUL characters."
+
+  defp create_error(:invalid_directory), do: "Choose an existing folder without symlinks."
+  defp create_error(:directory_not_empty), do: "Choose an empty folder for the new project."
+  defp create_error(:inside_repository), do: "Choose a folder outside existing Git repositories."
+
+  defp create_error(:setup_failed),
+    do: "Git setup failed. Inspect the selected folder for any files created before trying again."
+
+  defp create_error(:registration_failed),
+    do:
+      "Git setup finished but registration failed. Inspect the repository and use Connect repository."
 
   defp project_attrs(socket, attrs) do
     root = socket.assigns.folders["root_path"]
@@ -176,7 +263,11 @@ defmodule BossWeb.HomeLive do
               assigns.form[:base_branch].errors != [] or
               assigns.form[:name].errors != []))
 
-    assigns = assign(assigns, :advanced_open, advanced_open)
+    assigns =
+      assign(assigns,
+        advanced_open: advanced_open,
+        new_form: to_form(%{"directory" => assigns.new_folder}, as: :new_project)
+      )
 
     ~H"""
     <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -200,7 +291,7 @@ defmodule BossWeb.HomeLive do
     <div class="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
       <section aria-label="Registered projects" class="min-w-0">
         <p :if={@projects == []} class="app-empty-state">
-          No projects yet. Connect a local repository to begin.
+          No projects yet. Create one from a brief or connect a local repository.
         </p>
 
         <ul
@@ -272,15 +363,86 @@ defmodule BossWeb.HomeLive do
         aria-labelledby="add-project-title"
         class="app-panel min-w-0 lg:sticky lg:top-16"
       >
-        <div class="flex items-center justify-between gap-2">
-          <h2 id="add-project-title" class="app-panel-heading">Connect repository</h2>
-          <span class="app-eyebrow">Git</span>
+        <h2 id="add-project-title" class="sr-only">Add project</h2>
+        <div
+          role="group"
+          aria-labelledby="add-project-title"
+          class="flex gap-1 rounded-lg border border-line bg-paper p-1"
+        >
+          <button
+            :for={
+              {mode, id, label} <- [
+                {"connect", "connect-repository", "Connect repository"},
+                {"new", "new-project", "New project"}
+              ]
+            }
+            id={id}
+            type="button"
+            phx-click="project_mode"
+            phx-value-mode={mode}
+            aria-pressed={to_string(@project_mode == mode)}
+            disabled={@picking != nil}
+            class={[
+              "min-h-9 flex-1 rounded-md px-1.5 text-xs font-medium",
+              if(@project_mode == mode, do: "bg-sage text-forest", else: "text-muted hover:text-ink")
+            ]}
+          >
+            {label}
+          </button>
         </div>
-        <p id="project-help" class="sr-only">
+        <.form
+          :if={@project_mode == "new"}
+          for={@new_form}
+          id="create-project-form"
+          phx-change="draft_brief"
+          phx-submit="create_project"
+          class="mt-4 space-y-3.5"
+        >
+          <input type="hidden" name="new_project[selection_id]" value={@selection_id} />
+          <.folder
+            field={@new_form[:directory]}
+            label="Empty project folder"
+            kind="new-project"
+            disabled={@picking != nil}
+          />
+          <p :if={@picking} role="status" class="text-xs text-forest">
+            Choose an empty folder in the system dialog…
+          </p>
+          <div>
+            <label for="new_project_brief" class="block text-xs font-medium text-muted">
+              Product brief · Markdown
+            </label>
+            <textarea
+              id="new_project_brief"
+              name="new_project[brief]"
+              rows="8"
+              required
+              placeholder="What should the app do? Include examples and tests that show it works."
+              class="app-field mt-1.5 w-full resize-y font-mono text-xs"
+            >{@brief}</textarea>
+          </div>
+          <p class="text-xs leading-relaxed text-muted">
+            BOSS saves your brief as <code class="text-body">docs/product.md</code>
+            in the first commit
+            of a new local Git repository. No paid work begins until you choose a check and click Start Autopilot.
+          </p>
+          <p :if={@create_error} role="alert" class="text-xs text-danger">{@create_error}</p>
+          <button
+            id="create-project"
+            type="submit"
+            disabled={@picking != nil or is_nil(@new_folder)}
+            phx-disable-with="Creating…"
+            class="app-button-primary w-full py-2.5 font-semibold phx-submit-loading:opacity-60"
+          >
+            Create project
+          </button>
+        </.form>
+        <p :if={@project_mode == "connect"} id="project-help" class="sr-only">
           Choose a Git repository with at least one commit and a documentation or specs folder.
         </p>
 
         <.form
+          :if={@project_mode == "connect"}
           for={@form}
           id="project-form"
           phx-change="validate"
@@ -409,7 +571,7 @@ defmodule BossWeb.HomeLive do
           disabled={@disabled}
           class="app-button-secondary shrink-0 px-3 text-xs"
         >
-          {if @kind == "repository", do: "Browse…", else: "Change…"}
+          {if @kind == "specs", do: "Change…", else: "Browse…"}
         </button>
       </div>
       <div

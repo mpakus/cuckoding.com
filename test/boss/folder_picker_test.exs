@@ -17,6 +17,7 @@ defmodule Boss.FolderPickerTest do
   test "returns a real absolute folder without altering spaces or Unicode", %{root: root} do
     picker = picker("import sys; print(sys.argv[1])", [root])
     assert {:ok, ^root} = FolderPicker.choose(:repository, nil, picker)
+    assert {:ok, ^root} = FolderPicker.choose(:new_project, nil, picker)
   end
 
   test "cancellation is distinct from dialog failure" do
