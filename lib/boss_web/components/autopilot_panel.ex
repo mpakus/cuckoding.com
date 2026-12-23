@@ -163,12 +163,23 @@ defmodule BossWeb.AutopilotPanel do
           Planning found no outstanding tasks.
         </p>
 
-        <p :if={@brief_task} id="autopilot-brief-status" role="status" class="text-xs text-muted">
-          Whole-brief acceptance
-          <.link patch={~p"/projects/#{@project.id}/tasks/#{@brief_task.id}"} class="underline">
-            {label(@brief_task.state)}
-          </.link>
-        </p>
+        <div
+          :if={@brief_task}
+          id="autopilot-brief-status"
+          role="status"
+          class="min-w-0 space-y-1 rounded-md border border-line bg-paper px-3 py-2 text-xs text-muted"
+        >
+          <div class="flex flex-wrap justify-between gap-x-4 gap-y-1">
+            <span id="autopilot-brief-progress">{brief_progress(@brief_task)}</span>
+            <span class="font-medium text-ink">
+              Whole-brief acceptance
+              <.link patch={~p"/projects/#{@project.id}/tasks/#{@brief_task.id}"} class="underline">
+                {label(@brief_task.state)}
+              </.link>
+            </span>
+          </div>
+          <.brief_publication :if={@brief_task.publication} result={@brief_task.publication} />
+        </div>
         <form
           :if={@form_visible}
           id="autopilot-form"
@@ -720,6 +731,33 @@ defmodule BossWeb.AutopilotPanel do
         disabled={@pending != nil}
         class="app-button-danger px-3 py-1.5 text-xs"
       >Stop Autopilot</button>
+    </div>
+    """
+  end
+
+  defp brief_progress(%{implementation_total: 0}), do: "No implementation tasks planned"
+
+  defp brief_progress(%{implementation_done: done, implementation_total: total}) do
+    "#{done}/#{total} implementation #{if total == 1, do: "task", else: "tasks"} done"
+  end
+
+  defp source_ranges(1), do: "1 source range"
+  defp source_ranges(n), do: "#{n} source ranges"
+
+  defp brief_publication(assigns) do
+    ~H"""
+    <div id="autopilot-brief-publication" class="space-y-1">
+      <p class="text-forest">
+        Published
+        <code id="autopilot-brief-commit" class="break-all font-mono">{@result.commit}</code>
+      </p>
+      <p>
+        Checks and postchecks passed · Reviewer approved {source_ranges(@result.coverage)}
+      </p>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 break-all">
+        <span :if={@result.implementer_model}>Implementation model {@result.implementer_model}</span>
+        <span :if={@result.reviewer_model}>Review model {@result.reviewer_model}</span>
+      </div>
     </div>
     """
   end

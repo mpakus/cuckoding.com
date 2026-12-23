@@ -270,6 +270,42 @@ defmodule BossWeb.AutopilotLiveTest do
              started.assigns.pending
   end
 
+  test "a published brief shows the exact commit, coverage and only recorded models", c do
+    {socket, _, batch} = uncertain_start(c)
+    sha = String.duplicate("a", 40)
+
+    for reviewer <- ["review-model", nil] do
+      gate = %{
+        id: 12,
+        state: "done",
+        implementation_total: 0,
+        implementation_done: 0,
+        publication: %{
+          commit: sha,
+          coverage: 5,
+          implementer_model: "writer-model",
+          reviewer_model: reviewer
+        }
+      }
+
+      intake = %{status: "finished", batch_id: batch.id, brief_task: gate}
+      saved = %{batch | status: "completed"}
+
+      {:noreply, loaded} =
+        Autopilot.handle_async({:load, 3}, {:ok, {{:ok, saved}, intake, {:ok, []}}}, socket)
+
+      dom = render_component(&Autopilot.render/1, loaded.assigns) |> LazyHTML.from_document()
+      progress = dom |> LazyHTML.query("#autopilot-brief-progress") |> LazyHTML.text()
+      result = dom |> LazyHTML.query("#autopilot-brief-publication") |> LazyHTML.text()
+      assert progress =~ "No implementation tasks planned"
+      assert result =~ "5 source ranges"
+      assert result =~ "Checks and postchecks passed"
+      assert result =~ "Implementation model writer-model"
+      assert result =~ "Review model review-model" == is_binary(reviewer)
+      assert dom |> LazyHTML.query("#autopilot-brief-commit") |> LazyHTML.text() == sha
+    end
+  end
+
   test "unknown outcomes freeze the original UUID and inputs instead of silently changing authorization" do
     request = %{
       kind: :start,
