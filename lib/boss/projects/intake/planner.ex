@@ -478,6 +478,10 @@ defmodule Boss.Projects.Intake.Planner do
       Text must be trimmed and contain no NUL characters. Output strictly one raw JSON object
       {"tasks": [...]} with no Markdown fences, no extra keys and no surrounding commentary.
       The saved check configuration is context for testable tasks; do not replace it or run it.
+      BOSS runs the saved command in a fresh checkout after every task. Plan any setup
+      it needs in the first implementation task and make dependent work wait for it.
+      Include meaningful automated tests with the behavior they verify. When the brief
+      requires a test suite, make discovery and results observable as soon as it is due.
       If previous_failure is present, diagnose that fixed failure and produce a complete
       corrected plan from these same original documents. Another model's invalid report
       is not source evidence. An oversized response must be made more concise without

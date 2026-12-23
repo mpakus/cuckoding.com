@@ -392,6 +392,8 @@ defmodule Boss.Deliveries.Protocol do
           In review, use the original documents, cumulative brief_diff and actual executable
           check evidence at candidate_commit. Account for every requirement in each range.
           A narrow passing test or a previously approved task cannot establish omitted behavior.
+          If the brief requires automated tests, verify the suite ran and covered the required
+          behavior. An empty suite or a successful exit alone cannot establish that coverage.
           Mark a range failed or unclear when evidence for any requirement is missing.
           """
       else

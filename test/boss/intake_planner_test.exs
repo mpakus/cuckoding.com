@@ -98,6 +98,9 @@ defmodule Boss.Projects.IntakePlannerTest do
              Planner.prompt("base", %{"docs/requirements.md" => "Original scope"}, config, prior)
 
     assert prompt =~ "32768 UTF-8 bytes"
+    assert prompt =~ "fresh checkout after every task"
+    assert prompt =~ "first implementation task"
+    assert prompt =~ "automated tests"
     assert prompt =~ "without\ndropping requirements"
     refute prompt =~ "RAW_SECRET_SENTINEL"
     [_, input] = String.split(prompt, "BOSS project intake input (JSON):\n", parts: 2)

@@ -221,6 +221,13 @@ defmodule BossWeb.ProjectLiveTest do
     refute has_element?(view, "#autopilot-content[hidden]")
 
     assert has_element?(view, "#autopilot-command-help", "whole-brief acceptance")
+    assert has_element?(view, "#autopilot-command[list=autopilot-test-commands][value='']")
+    command = "python3 -B -m unittest discover -v"
+    assert has_element?(view, "#autopilot-test-commands option[value='#{command}']")
+    view |> form("#autopilot-form", %{"command" => command}) |> render_change()
+    assert has_element?(view, "#autopilot-command[value='#{command}']")
+    assert Intake.latest(project.id) == nil
+
     view |> form("#autopilot-form", %{"command" => ""}) |> render_submit()
     await_intake(fn -> has_element?(view, "#autopilot-error", "Enter a trusted CLI check") end)
     assert Intake.latest(project.id) == nil

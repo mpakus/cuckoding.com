@@ -318,6 +318,7 @@ defmodule BossWeb.AutopilotPanel do
                     name="command"
                     type="text"
                     value={@text}
+                    list={if @plans_from_docs && !@brief_selection, do: "autopilot-test-commands"}
                     readonly={!!@brief_selection}
                     placeholder={
                       if @plans_from_docs, do: "e.g. python3 acceptance.py", else: "e.g. mix test"
@@ -327,12 +328,18 @@ defmodule BossWeb.AutopilotPanel do
                     aria-describedby="autopilot-command-help"
                     class="app-field mt-1 w-full min-w-0 px-2.5 py-1 font-mono text-xs"
                   />
+                  <datalist :if={@plans_from_docs && !@brief_selection} id="autopilot-test-commands">
+                    <option value="python3 -B -m unittest discover -v">Python unittest</option>
+                    <option value="node --test">Node.js</option>
+                    <option value="mix test">Elixir</option>
+                    <option value="cargo test">Rust</option>
+                  </datalist>
                   <p id="autopilot-command-help" class="mt-1 text-[11px] text-muted">
                     <%= cond do %>
                       <% @brief_selection -> %>
                         This selection includes whole-brief acceptance. It uses the check and reviewer saved with the original documentation Start.
                       <% @plans_from_docs -> %>
-                        Enter a trusted command that exercises the application. It runs on task candidates and at whole-brief acceptance.
+                        Choose or enter a trusted command that runs in a fresh checkout. BOSS runs it for each task and at whole-brief acceptance. Include setup and test results.
                       <% true -> %>
                         Leave blank for Reviewer specification verification.
                     <% end %>
