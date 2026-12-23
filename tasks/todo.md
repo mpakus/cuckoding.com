@@ -1079,3 +1079,13 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
   Document the current controls and limits in the [software factory guide](../docs/README.md).
   [Local verification](../.worklog/2026-12-22.md) covers the blocked and repaired
   whole-brief outcomes with finite CLI fixtures.
+
+## Software factory implementation — 2026-12-22
+
+- [x] Create a project from a Markdown brief in the dashboard, preserving
+  existing files and requiring explicit Start before model work.
+- [x] Offer editable test commands and plan for fresh checkouts from the
+  first task. Show implementation progress separately from reviewed publication.
+- [x] Exercise the complete flow in Chrome with a simulated picker and finite
+  agent CLI. Verify review rejection, a replacement implementation and three
+  passing cases on the published SHA. [Evidence](../.worklog/2026-12-22.md#software-factory-implementation)

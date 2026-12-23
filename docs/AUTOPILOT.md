@@ -1,13 +1,15 @@
 # Autopilot
 
 Use the [software factory guide](README.md) to choose between a product brief
-and one spec per task. **Add project** registers the repository. **Start
+and one spec per task. **Create project** initializes and registers a new
+repository. **Add project** registers an existing one. **Start
 Autopilot** authorizes the batch to run jobs and integrate their results
 automatically. Open **Controls** if the panel is collapsed.
 
 ## Start from project documentation
 
-Add a repository with **Plan tasks from documentation** selected. BOSS suggests
+For a new repository use **New project** to commit your brief. For an existing
+repository use **Plan tasks from documentation**. BOSS suggests
 this mode for a repository with a `docs/` folder. Choose another committed
 documentation directory with the folder picker if needed. Leaving the target
 blank creates a local BOSS publication branch at the current commit. The project

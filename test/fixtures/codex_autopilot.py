@@ -64,6 +64,10 @@ if mode.startswith("greenfield"):
         elif schema:
             assert data["check_receipt"]["exit_code"] == 0
             source = data["diff"]
+            if mode == "greenfield_peer_repair":
+                assert "An empty suite" in prompt or not gate
+                expected = "Ran 3 tests" if "def test_usage" in source else "Ran 1 test"
+                assert expected + " in " in data["check_output"]["stderr"]
             failed = set()
             if gate:
                 assert data["brief_base_commit"] == (root / "brief-base").read_text()
@@ -101,6 +105,30 @@ if len(sys.argv) > 2:
 print("hello" if len(sys.argv) == 1 else "hello, " + sys.argv[1])
 """
                 Path("hello.py").write_text(script)
+                if mode == "greenfield_peer_repair":
+                    tests = r'''import subprocess
+import sys
+import unittest
+
+class Greeting(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, "hello.py", *args], capture_output=True, text=True)
+
+    def test_default(self):
+        result = self.run_cli()
+        self.assertEqual((result.returncode, result.stdout), (0, "hello\n"))
+'''
+                    if repairing:
+                        tests += r'''
+    def test_name(self):
+        result = self.run_cli("Ada Lovelace")
+        self.assertEqual((result.returncode, result.stdout), (0, "hello, Ada Lovelace\n"))
+
+    def test_usage(self):
+        result = self.run_cli("Ada", "Lovelace")
+        self.assertEqual((result.returncode, result.stderr), (2, "usage: hello.py [name]\n"))
+'''
+                    Path("test_hello.py").write_text(tests)
             report = None
     if report is not None:
         Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps(report))

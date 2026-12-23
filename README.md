@@ -1,6 +1,6 @@
 # B\*SS
 
-B\*SS is a local software factory for macOS. Give it a committed Markdown
+B\*SS is a local software factory for macOS. Give it a Markdown
 brief and a trusted executable check, then start Autopilot. It creates tasks,
 schedules work around dependencies, implements and tests changes, requests
 independent review and repairs rejected work. It integrates approved commits
@@ -68,7 +68,14 @@ checks on HTTP and WebSocket connections, and uses a signed, HttpOnly,
 
 ### Start with one Markdown file
 
-On macOS, one committed product brief is enough to start a documentation project. For example, in an empty project directory with your source brief at `../SPEC.md`, prepare the first commit:
+On macOS, choose **Projects → New project**, select an empty folder outside
+other repositories, paste a Markdown brief and click **Create project**.
+BOSS commits `docs/product.md` on `main` and opens the project with a separate
+local delivery branch. Continue at step 2 below.
+
+For **Connect repository**, commit your brief in a subdirectory first.
+To prepare a repository yourself with the source brief at `../SPEC.md`, run
+these commands in an empty project directory.
 
 ```sh
 rtk proxy git init -b main

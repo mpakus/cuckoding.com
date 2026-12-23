@@ -75,106 +75,7 @@ defmodule Boss.AutopilotNativeTest do
     {physical, 0} = System.cmd("/bin/pwd", ["-P"], cd: source)
     source = String.trim(physical)
 
-    unless context[:greenfield] do
-      File.write!(Path.join(source, "result.txt"), "base")
-
-      File.cp!(
-        Path.expand("../fixtures/delivery_check.py", __DIR__),
-        Path.join(source, "check.py")
-      )
-    end
-
-    if context[:timeout_recovery] || context[:network_recovery] do
-      File.write!(Path.join(source, "check.py"), ~S"""
-      from pathlib import Path
-      import sys
-      print("CHECK_OUTPUT_FOR_TIMEOUT_REPAIR", flush=True)
-      if Path("result.txt").read_text() == "partial\n":
-          sys.exit(7)
-      """)
-    end
-
-    if context[:documentation] || context[:convert_documentation] do
-      File.mkdir!(Path.join(source, "docs"))
-
-      if context[:greenfield] do
-        File.write!(Path.join(source, "docs/product.md"), @greenfield_brief)
-      else
-        File.write!(
-          Path.join(source, "docs/product.md"),
-          "# Product\nAlready implemented: existing.txt.\n## Work\nWrite one, then two."
-        )
-
-        File.write!(
-          Path.join(source, "docs/architecture.md"),
-          "# Architecture\nresult.txt stores the output."
-        )
-
-        File.write!(Path.join(source, "existing.txt"), "implemented")
-      end
-    end
-
-    if context[:convert_documentation] do
-      for name <- ~w(one two three) do
-        File.write!(
-          Path.join(source, "docs/#{name}.md"),
-          "---\nid: #{name}\n---\n# #{name}\nGeneral development instructions."
-        )
-      end
-    end
-
-    for args <- [
-          ["init", "-b", "main"],
-          ["config", "user.name", "Fixture"],
-          ["config", "user.email", "fixture@example.invalid"],
-          ["add", "."],
-          ["commit", "-m", "base"]
-        ],
-        do: git(source, args)
-
-    {project, tasks} =
-      if context[:documentation] do
-        {:ok, project} =
-          Projects.create_project(%{
-            root_path: source,
-            specs_path: "docs",
-            intake_mode: "documentation"
-          })
-
-        {project, []}
-      else
-        git(source, ["switch", "-c", "user-work"])
-
-        project =
-          Repo.insert!(%Projects.Project{
-            name: "Native Autopilot",
-            root_path: source,
-            git_common_dir: Path.join(source, ".git"),
-            specs_path:
-              if(context[:convert_documentation], do: Path.join(source, "docs"), else: source),
-            base_branch: "main"
-          })
-
-        tasks =
-          for name <-
-                if(context[:continue_on_failure] || context[:convert_documentation],
-                  do: ~w(one two three),
-                  else: ~w(one two)
-                ) do
-            {:ok, record} =
-              Projects.record_spec(project.id, %{
-                relative_path: "#{name}.md",
-                explicit_id: name,
-                title: name,
-                original_text:
-                  "---\nid: #{name}\n#{if name == "two" and !context[:independent] and !context[:convert_documentation], do: "depends_on: [one]\n", else: ""}---\n# #{name}\nCreate result.txt"
-              })
-
-            record.task
-          end
-
-        {project, tasks}
-      end
+    {project, tasks} = prepare_project(source, context)
 
     gates = Path.join(root, "gates")
     bin = Path.join(root, "bin")
@@ -210,6 +111,109 @@ defmodule Boss.AutopilotNativeTest do
       project: project,
       tasks: tasks
     }
+  end
+
+  defp prepare_project(source, %{greenfield: true}) do
+    {:ok, project} = Projects.Bootstrap.create(source, @greenfield_brief)
+    configure_git(source)
+    {project, []}
+  end
+
+  defp prepare_project(source, context) do
+    File.write!(Path.join(source, "result.txt"), "base")
+
+    File.cp!(
+      Path.expand("../fixtures/delivery_check.py", __DIR__),
+      Path.join(source, "check.py")
+    )
+
+    if context[:timeout_recovery] || context[:network_recovery] do
+      File.write!(Path.join(source, "check.py"), ~S"""
+      from pathlib import Path
+      import sys
+      print("CHECK_OUTPUT_FOR_TIMEOUT_REPAIR", flush=True)
+      if Path("result.txt").read_text() == "partial\n":
+          sys.exit(7)
+      """)
+    end
+
+    if context[:documentation] || context[:convert_documentation] do
+      File.mkdir!(Path.join(source, "docs"))
+
+      File.write!(
+        Path.join(source, "docs/product.md"),
+        "# Product\nAlready implemented: existing.txt.\n## Work\nWrite one, then two."
+      )
+
+      File.write!(
+        Path.join(source, "docs/architecture.md"),
+        "# Architecture\nresult.txt stores the output."
+      )
+
+      File.write!(Path.join(source, "existing.txt"), "implemented")
+    end
+
+    if context[:convert_documentation] do
+      for name <- ~w(one two three) do
+        File.write!(
+          Path.join(source, "docs/#{name}.md"),
+          "---\nid: #{name}\n---\n# #{name}\nGeneral development instructions."
+        )
+      end
+    end
+
+    git(source, ["init", "-b", "main"])
+    configure_git(source)
+    git(source, ["add", "."])
+    git(source, ["commit", "-m", "base"])
+
+    if context[:documentation] do
+      {:ok, project} =
+        Projects.create_project(%{
+          root_path: source,
+          specs_path: "docs",
+          intake_mode: "documentation"
+        })
+
+      {project, []}
+    else
+      git(source, ["switch", "-c", "user-work"])
+
+      project =
+        Repo.insert!(%Projects.Project{
+          name: "Native Autopilot",
+          root_path: source,
+          git_common_dir: Path.join(source, ".git"),
+          specs_path:
+            if(context[:convert_documentation], do: Path.join(source, "docs"), else: source),
+          base_branch: "main"
+        })
+
+      tasks =
+        for name <-
+              if(context[:continue_on_failure] || context[:convert_documentation],
+                do: ~w(one two three),
+                else: ~w(one two)
+              ) do
+          {:ok, record} =
+            Projects.record_spec(project.id, %{
+              relative_path: "#{name}.md",
+              explicit_id: name,
+              title: name,
+              original_text:
+                "---\nid: #{name}\n#{if name == "two" and !context[:independent] and !context[:convert_documentation], do: "depends_on: [one]\n", else: ""}---\n# #{name}\nCreate result.txt"
+            })
+
+          record.task
+        end
+
+      {project, tasks}
+    end
+  end
+
+  defp configure_git(source) do
+    git(source, ["config", "user.name", "Fixture"])
+    git(source, ["config", "user.email", "fixture@example.invalid"])
   end
 
   test "all Backlog tasks integrate sequentially; dependency sees actual Done and retained target",
@@ -316,6 +320,8 @@ defmodule Boss.AutopilotNativeTest do
 
       labels = ["S1:L1", "S1:L3", "S1:L5", "S1:L6", "S1:L7"]
       review = Enum.find(steps, &(&1.kind == "review"))
+      check_step = Enum.find(steps, &(&1.kind == "check"))
+      assert review.input["check_step_id"] == check_step.id
 
       assert %{
                "candidate_commit" => ^target,
@@ -324,9 +330,17 @@ defmodule Boss.AutopilotNativeTest do
 
       assert Enum.sort(Enum.map(criteria, & &1["criterion"])) == labels
       assert Enum.all?(criteria, &(&1["status"] == "passed"))
+      count = unquote(expected_count) - 1
+
+      assert %{
+               implementation_done: ^count,
+               implementation_total: ^count,
+               publication: %{commit: ^target, coverage: 5}
+             } = Intake.latest(c.project.id).brief_task
 
       stdout = "3/3 brief requirements passed\n"
       expected_output = Boss.Deliveries.Protocol.digest(%{"stdout" => stdout, "stderr" => ""})
+      assert review.input["output_hash"] == expected_output
 
       for step <- steps, step.kind in ["check", "post_check"] do
         assert %{
@@ -352,8 +366,7 @@ defmodule Boss.AutopilotNativeTest do
     System.put_env("BOSS_AUTOPILOT_MODE", "greenfield_peer_repair")
     manager = start_manager(c.repo)
 
-    check =
-      ~s|python3 -c "import subprocess,sys; sys.exit(subprocess.check_output([sys.executable,'hello.py']).strip() != b'hello')"|
+    check = "python3 -B -m unittest discover -v"
 
     assert git(c.source, ["ls-tree", "-r", "--name-only", "HEAD"]) == "docs/product.md"
     batch = run_greenfield(c, check, manager, true)
@@ -401,6 +414,15 @@ defmodule Boss.AutopilotNativeTest do
     target = git(c.source, ["rev-parse", c.project.base_branch])
     assert target == approved.receipt["candidate_commit"]
     refute rejected.receipt["candidate_commit"] == target
+    approved_check = Enum.find(steps, &(&1.id == approved.input["check_step_id"]))
+    assert approved_check.kind == "check"
+    assert approved_check.receipt["candidate_commit"] == target
+    assert approved_check.receipt["exit_code"] == 0
+    assert approved.input["output_hash"] == approved_check.receipt["output_hash"]
+    publication = Projects.Intake.latest(c.project.id).brief_task.publication
+    assert publication.commit == target
+    assert publication.implementer_model == replacement.input["model_profile"]["model"]
+    assert publication.reviewer_model == approved.input["model_profile"]["model"]
 
     assert %{
              kind: "post_check",
@@ -410,6 +432,14 @@ defmodule Boss.AutopilotNativeTest do
 
     checkout = Path.join(c.root, "published")
     git(c.source, ["worktree", "add", "--detach", checkout, target])
+
+    assert {output, 0} =
+             System.cmd("python3", ~w(-B -m unittest discover -v),
+               cd: checkout,
+               stderr_to_stdout: true
+             )
+
+    assert output =~ "Ran 3 tests"
     oracle = Path.expand("../fixtures/greenfield_brief_check.py", __DIR__)
     assert {"3/3 brief requirements passed\n", 0} = System.cmd("python3", [oracle], cd: checkout)
   end
@@ -429,6 +459,9 @@ defmodule Boss.AutopilotNativeTest do
 
     assert %{state: "needs_input"} =
              gate = Enum.find(tasks, &(&1.title == "Verify the complete project brief"))
+
+    assert %{implementation_done: 1, implementation_total: 1, publication: nil} =
+             Projects.Intake.latest(c.project.id).brief_task
 
     prior = Repo.get_by!(Deliveries.Delivery, task_id: ordinary.task_id)
     target = git(c.source, ["rev-parse", c.project.base_branch])

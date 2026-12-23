@@ -33,6 +33,7 @@ defmodule BossWeb.CreateProjectLiveTest do
     assert has_element?(c.view, "#create-project-form", "docs/product.md")
     refute has_element?(c.view, "#create-project-form input[name='new_project[directory]']")
     choose(c.view, {:ok, c.root})
+    assert has_element?(c.view, "#create-project", Path.basename(c.root))
     assert File.ls!(c.root) == []
     assert Projects.list_projects() == []
 
@@ -54,6 +55,7 @@ defmodule BossWeb.CreateProjectLiveTest do
 
   test "cancel, picker failure and failed validation retain the draft and chosen folder", c do
     c.view |> form("#create-project-form", new_project: %{brief: @brief}) |> render_change()
+    assert has_element?(c.view, "#create-project-form", "#{byte_size(@brief)} / 65,536 bytes")
     choose(c.view, :cancelled)
     assert has_element?(c.view, "#create-project[disabled]")
     choose(c.view, {:ok, c.root})

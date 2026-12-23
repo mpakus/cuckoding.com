@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Create a local Git project from a Markdown brief on the Projects page. Choose an empty folder and paste the brief. BOSS saves the first commit and opens Autopilot for your test command and Start.
+- Track completed implementation tasks separately from whole-brief acceptance. Inspect the verified commit, check results, review coverage and recorded model IDs in Autopilot.
+
 ## 0.1.0-rc.3 — 2026-11-28
 
 First GitHub release candidate for macOS on Apple Silicon. BOSS runs a local dashboard and uses the coding CLIs installed on your Mac.

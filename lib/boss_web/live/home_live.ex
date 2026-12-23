@@ -288,8 +288,19 @@ defmodule BossWeb.HomeLive do
       {@message}
     </p>
 
-    <div class="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
-      <section aria-label="Registered projects" class="min-w-0">
+    <div class={[
+      "grid min-w-0 items-start gap-6",
+      cond do
+        @project_mode == "connect" -> "lg:grid-cols-[minmax(0,1fr)_23rem]"
+        @projects == [] -> "mx-auto max-w-3xl"
+        true -> "lg:grid-cols-2"
+      end
+    ]}>
+      <section
+        :if={@projects != [] || @project_mode == "connect"}
+        aria-label="Registered projects"
+        class="min-w-0"
+      >
         <p :if={@projects == []} class="app-empty-state">
           No projects yet. Create one from a brief or connect a local repository.
         </p>
@@ -409,22 +420,24 @@ defmodule BossWeb.HomeLive do
             Choose an empty folder in the system dialog…
           </p>
           <div>
-            <label for="new_project_brief" class="block text-xs font-medium text-muted">
-              Product brief · Markdown
+            <label for="new_project_brief" class="flex justify-between text-xs font-medium text-muted">
+              <span>Product brief · Markdown</span>
+              <span class="tabular-nums">{byte_size(@brief)} / 65,536 bytes</span>
             </label>
             <textarea
               id="new_project_brief"
               name="new_project[brief]"
-              rows="8"
+              rows="12"
               required
               placeholder="What should the app do? Include examples and tests that show it works."
-              class="app-field mt-1.5 w-full resize-y font-mono text-xs"
+              class="app-field mt-1.5 w-full resize-y font-mono text-sm leading-relaxed"
             >{@brief}</textarea>
           </div>
           <p class="text-xs leading-relaxed text-muted">
-            BOSS saves your brief as <code class="text-body">docs/product.md</code>
-            in the first commit
-            of a new local Git repository. No paid work begins until you choose a check and click Start Autopilot.
+            BOSS commits <code class="text-body">docs/product.md</code>
+            on <code class="text-body">main</code>
+            in the new local repository.
+            Choose a check and click Start Autopilot when you’re ready to run the agents.
           </p>
           <p :if={@create_error} role="alert" class="text-xs text-danger">{@create_error}</p>
           <button
@@ -434,7 +447,7 @@ defmodule BossWeb.HomeLive do
             phx-disable-with="Creating…"
             class="app-button-primary w-full py-2.5 font-semibold phx-submit-loading:opacity-60"
           >
-            Create project
+            Create project<span :if={@new_folder} class="break-all"> · {Path.basename(@new_folder)}</span>
           </button>
         </.form>
         <p :if={@project_mode == "connect"} id="project-help" class="sr-only">

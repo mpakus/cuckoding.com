@@ -25,8 +25,10 @@ and [model policy](docs/AUTONOMY.md) for the implemented roles and limits.
 The goal is a software factory where the owner defines the desired behavior
 and BOSS manages the work through verified delivery. Measure success by how
 often the **whole brief** passes without owner intervention after Start.
-The current macOS workflow requires a Git project, configured agents and a
-trusted executable check for documentation intake. The owner authorizes
+On macOS the owner can paste a Markdown brief into **New project** or connect
+an existing Git repository. BOSS initializes a new project in an empty folder
+and commits the brief. Documentation intake requires configured agents and a
+trusted executable check. The owner authorizes
 the run once. BOSS schedules the jobs, repairs recoverable defects, refines
 eligible task specs within budget and verifies the original brief on the
 local delivery branch.

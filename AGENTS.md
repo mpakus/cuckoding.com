@@ -10,6 +10,12 @@
   one-file-per-task sync, code repair within a delivery from a second Autopilot
   pass, and independent review sessions from enforced model separation.
   Report whole-brief acceptance separately from completed implementation cards.
+- Keep **New project** separate from **Connect repository**. Only initialize a
+  revalidated empty folder selected by the native picker, outside existing Git
+  repositories. Preserve the submitted brief in the first commit, leave partial
+  setup available for inspection and require a separate Autopilot Start.
+  Show whole-brief publication only from the saved Done, postcheck, publication,
+  approved review and matching check for the exact commit.
 - The 2026-11-02 autonomy revision is the development priority: minimize owner
   intervention and time to verified delivery. Ordinary questions and known-clean
   implementation/check/review failures should first receive another model's

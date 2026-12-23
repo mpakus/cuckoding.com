@@ -6,7 +6,8 @@ The [software factory guide](README.md) walks through the owner’s setup. On ma
 
 | Starting material | What registration and Start do |
 | --- | --- |
-| Plain directory, unborn Git branch, or a brief only at the repository root | Registration needs a local branch with a commit and an existing source directory strictly inside the working tree. The owner initializes Git and places the brief in a subdirectory. |
+| Empty folder and a Markdown brief | **New project** uses the native picker. `Boss.Projects.Bootstrap` checks the folder, initializes local `main`, writes `docs/product.md` exclusively and verifies the first commit before registering the repository. Registration creates a separate delivery branch. |
+| Nonempty directory, unborn Git branch, or a brief only at the repository root | **Connect repository** requires a local branch with a commit and an existing source directory strictly inside the working tree. Prepare the repository and commit the source there first. |
 | One committed product brief such as `docs/product.md` | Choose **Plan tasks from documentation**. A blank target creates `boss/autopilot/<UUID>` at the current commit. Start reads the Markdown blobs from the selected target commit, so commit the brief **before registration**. |
 | One independently executable task per Markdown file | Use specs mode. The importer reads the working files into immutable task revisions. New file imports can add Backlog cards. A blank base uses the current branch, so select an existing, unchecked-out target before running Autopilot. |
 
@@ -14,7 +15,8 @@ The [software factory guide](README.md) walks through the owner’s setup. On ma
 
 ```mermaid
 flowchart TD
-    D["Committed documentation"] -->|Start Autopilot with a check| I["Analytic plans tasks from the pinned Git tree"]
+    N["New project in an empty folder"] -->|Commit docs/product.md| D["Committed documentation"]
+    D -->|Start Autopilot with a check| I["Analytic plans tasks from the pinned Git tree"]
     I -->|Validated or empty plan| G["Add final acceptance task depending on every planned task"]
     G --> B["Save authorized batch and task dependencies"]
     S["Task files in specs mode"] --> T["Sync task revisions"]
@@ -74,7 +76,9 @@ The [Paradev engineering review](PARADEV.md) maps prompt context, workspace read
 
 ## Acceptance evidence
 
-The native macOS test starts with exactly one committed file, `docs/product.md`. It specifies a greeting CLI with three observable behaviors: default greeting, a name containing a space, and an error for extra arguments. A trusted check outside the repository asserts exit status, stdout and stderr for all three. The test runs that check in a fresh checkout of the exact published SHA and inspects the independent review, postcheck and retained checkout.
+The native macOS test starts with an empty folder. The same bootstrap used by **New project** creates exactly one committed file, `docs/product.md`. It specifies a greeting CLI with a default greeting, a name containing a space, and an error for extra arguments. A trusted check outside the repository asserts exit status, stdout and stderr for all three. The test runs that check in a fresh checkout of the exact published SHA and inspects the independent review, postcheck and retained checkout.
+
+`Boss.Projects.BriefResult` counts implementation tasks in the original authorized batch, even during a later pass. For a completed brief it follows the final postcheck back to publication, the approved review and its check. The panel shows the saved SHA and source coverage only when the evidence agrees. The repair fixture starts with a passing one-test suite. After review and reimplementation, Python discovers three passing tests and the independent checker verifies the same published commit.
 
 Companion scenarios cover an empty plan and a CLI that passes a narrow check while missing two requirements. In one case an external action is needed and the project stays blocked. In another the reviewer identifies both missing behaviors, the Analytic returns repair steps, and the replacement implements them. The test checks model IDs at the CLI boundary, the task's backward and forward transitions, and all three behaviors in a detached checkout of the published commit. The finite CLI supplies controlled model responses. Git, process supervision, Python execution, SQLite and the delivery gates are real.
 
