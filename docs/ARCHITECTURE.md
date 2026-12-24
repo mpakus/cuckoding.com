@@ -76,6 +76,17 @@ The [Paradev engineering review](PARADEV.md) maps prompt context, workspace read
 
 ## Acceptance evidence
 
+In [five live Codex trials](../.worklog/2026-12-24.md#live-results) on
+macOS, each project started with one committed Markdown brief and one
+explicit Start through the application API. All six implementation tasks and
+five whole-brief tasks reached Done. The duration CLI depended on a separate
+parser task. A one-time failure injected by the external color checker
+triggered diagnosis, a second implementation cycle and review by a different
+model. The first candidate had already passed the product assertions. This
+exercised recovery within a delivery. No project needed a second Autopilot pass.
+Fresh checkouts of the five published commits passed 93 independent cases
+and 50 generated tests. These trials used the source build at `42432ba`.
+
 In the [TinySpan live run](../.worklog/2026-12-23.md#tinyspan-live-acceptance)
 on macOS, a single dashboard Start produced one implementation task and one
 whole-brief task. Codex used `gpt-6.1-sol` for planning and implementation

@@ -117,7 +117,11 @@ Historical routing-version-1 batches retain their original New-only snapshot.
 The saved batch pins each task's revision/version, check configuration, reviewer,
 workflow UUID and integration UUID before effects. A retry of an uncertain Start
 uses the same inputs and UUID. It returns the saved batch even if tasks or sources
-have changed since admission.
+have changed since admission. For a Backlog Start, those inputs include the
+choice of a second pass and whether parallel work was enabled. The dashboard
+keeps the submitted settings through a retry, even after a role edit. Reusing
+the UUID with either setting changed returns an idempotency conflict. A
+historical batch without a loop record is sequential and single pass.
 
 ## How jobs are scheduled
 

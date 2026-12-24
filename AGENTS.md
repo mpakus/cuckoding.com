@@ -425,7 +425,9 @@
   creates a dedicated local branch at registration. A blocked
   batch needs a fresh explicit Start, never an automatic paid retry.
   Reconcile an uncertain Start only with its exact committed batch and pinned
-  inputs. Drain a refresh received during the action; stale or unrelated reads
+  inputs. For a Backlog Start, compare the submitted loop and parallel settings
+  on replay and confirmation. Never recompute them from edited roles on retry.
+  Drain a refresh received during the action; stale or unrelated reads
   cannot unlock it. An active confirmed batch must restore Stop without dispatching again.
   For owner-ordered task-then-Backlog acceptance, verify that task's exact
   publication/postchecks/Done before starting the next Autopilot snapshot.

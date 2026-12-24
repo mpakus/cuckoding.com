@@ -1107,3 +1107,10 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
 - [x] Bind new planning requests to the selected provider and keep non-Codex
   model settings across retries. Verify CLI flags with a fixture and replay
   a [migrated completed project](../.worklog/2026-12-24.md#planner-authorization).
+- [x] Run [five real Codex projects](../.worklog/2026-12-24.md#live-results),
+  including ordered dependencies and a one-time check failure. Verify every
+  whole-brief publication from a detached checkout.
+- [x] Reject a replay with changed loop or parallel choices and match both
+  settings before confirming an uncertain Backlog Start.
+- [x] Refresh the Hex and npm locks. Keep Unicode length limits stable through
+  the Ecto update and verify both [dependency audits](../.worklog/2026-12-24.md#dependencies).
