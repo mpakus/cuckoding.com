@@ -40,6 +40,14 @@ defmodule Boss.ProjectsTest do
     assert Projects.list_projects() == [project]
   end
 
+  test "project names count combining marks with their base character", %{root: root} do
+    name = String.duplicate("p", 119) <> "e\u0301"
+    assert {:error, changeset} = Projects.create_project(%{root_path: root, name: name <> "!"})
+    assert %{name: [_]} = errors_on(changeset)
+    assert {:ok, project} = Projects.create_project(%{root_path: root, name: name})
+    assert project.name == name
+  end
+
   test "same Git common directory cannot register twice", %{root: root} do
     assert {:ok, _} = Projects.create_project(%{root_path: root})
     assert {:error, changeset} = Projects.create_project(%{root_path: root, name: "other"})

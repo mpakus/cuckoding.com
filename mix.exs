@@ -54,7 +54,7 @@ defmodule Boss.MixProject do
       {:phoenix, "~> 1.8.19"},
       {:phoenix_ecto, "~> 4.5"},
       {:ecto_sql, "~> 3.13"},
-      {:ecto_sqlite3, "~> 0.26.0"},
+      {:ecto_sqlite3, "~> 0.27.0"},
       {:phoenix_html, "~> 4.4"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.2.18"},
@@ -64,7 +64,7 @@ defmodule Boss.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:yaml_elixir, "~> 2.13.1"},
-      {:bandit, "~> 1.14.1"}
+      {:bandit, "~> 1.16.0"}
     ]
   end
 

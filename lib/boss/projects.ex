@@ -299,7 +299,7 @@ defmodule Boss.Projects do
               Map.take(paths, [:root_path, :git_common_dir, :specs_path, :base_branch])
             )
             |> Ecto.Changeset.put_change(:name, project.name || Path.basename(paths.root_path))
-            |> Ecto.Changeset.validate_length(:name, max: 120)
+            |> Ecto.Changeset.validate_length(:name, max: 120, count: :graphemes)
 
           if project.intake_mode == "documentation" and is_nil(project.base_branch),
             do: register_managed(changeset, paths),

@@ -45,8 +45,8 @@ defmodule Boss.Tasks.Entry do
     |> validate_agent()
     |> validate_length(:summary, min: 1, max: 240, count: :bytes)
     |> validate_length(:body, max: 8192, count: :bytes)
-    |> validate_length(:model_id, max: 160)
-    |> validate_length(:stage, max: 64)
+    |> validate_length(:model_id, max: 160, count: :graphemes)
+    |> validate_length(:stage, max: 64, count: :graphemes)
   end
 
   defp validate_agent(changeset) do

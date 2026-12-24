@@ -29,8 +29,8 @@ defmodule Boss.Projects.RoleBinding do
     |> validate_required([:project_id, :role_kind, :agent_id])
     |> validate_inclusion(:role_kind, @roles)
     |> validate_inclusion(:agent_id, @runners)
-    |> validate_length(:model_id, max: 160)
-    |> validate_length(:reasoning_effort, max: 32)
+    |> validate_length(:model_id, max: 160, count: :graphemes)
+    |> validate_length(:reasoning_effort, max: 32, count: :graphemes)
     |> unique_constraint([:project_id, :role_kind])
   end
 end
