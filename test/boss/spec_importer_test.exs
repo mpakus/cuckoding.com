@@ -51,6 +51,16 @@ defmodule Boss.SpecImporterTest do
     assert Repo.aggregate("spec_revisions", :count) == 3
   end
 
+  test "a 200-grapheme frontmatter title survives task creation", %{
+    project: project,
+    specs: specs
+  } do
+    title = String.duplicate("t", 199) <> "e\u0301"
+    File.write!(Path.join(specs, "name.md"), "---\ntitle: #{title}\n---\nBody\n")
+    assert {:ok, %{created: 1}} = SpecImporter.sync(project.id)
+    assert [%{title: ^title}] = Projects.list_spec_entries(project.id)
+  end
+
   test "unchanged polls do not write timestamps or retained missing rows", %{
     project: project,
     specs: specs

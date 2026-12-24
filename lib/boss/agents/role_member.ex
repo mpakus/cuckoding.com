@@ -15,7 +15,7 @@ defmodule Boss.Agents.RoleMember do
     |> cast(attrs, [:role_id, :agent_id, :model_id, :reasoning_effort])
     |> validate_required([:role_id, :agent_id])
     |> validate_inclusion(:agent_id, Enum.map(Metadata.ids(), &Atom.to_string/1))
-    |> validate_length(:model_id, max: 160)
+    |> validate_length(:model_id, max: 160, count: :graphemes)
     |> validate_inclusion(:reasoning_effort, ~w(none low medium high xhigh max ultra))
     |> unique_constraint([:role_id, :agent_id])
   end

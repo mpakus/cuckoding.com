@@ -29,8 +29,8 @@ defmodule Boss.Projects.ImplementerPoolItem do
     ])
     |> validate_required([:project_id, :agent_id, :binding_tag])
     |> validate_inclusion(:agent_id, @runners)
-    |> validate_length(:model_id, max: 160)
-    |> validate_length(:reasoning_effort, max: 32)
-    |> validate_length(:binding_tag, max: 180)
+    |> validate_length(:model_id, max: 160, count: :graphemes)
+    |> validate_length(:reasoning_effort, max: 32, count: :graphemes)
+    |> validate_length(:binding_tag, max: 180, count: :graphemes)
   end
 end

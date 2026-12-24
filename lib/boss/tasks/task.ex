@@ -17,7 +17,7 @@ defmodule Boss.Tasks.Task do
     %__MODULE__{spec_id: spec.id, spec_revision_id: revision.id}
     |> cast(attrs, [:title])
     |> validate_required([:title])
-    |> validate_length(:title, max: 200)
+    |> validate_length(:title, max: 200, count: :graphemes)
     |> unique_constraint(:spec_id)
     |> foreign_key_constraint(:spec_revision_id)
   end

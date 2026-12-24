@@ -17,10 +17,10 @@ defmodule Boss.Projects.Project do
     |> cast(attrs, [:name, :root_path, :specs_path, :base_branch, :intake_mode])
     |> validate_required([:root_path, :specs_path, :intake_mode])
     |> validate_inclusion(:intake_mode, ["specs", "documentation"])
-    |> validate_length(:name, max: 120)
-    |> validate_length(:root_path, max: 4096)
-    |> validate_length(:specs_path, max: 4096)
-    |> validate_length(:base_branch, max: 255)
+    |> validate_length(:name, max: 120, count: :graphemes)
+    |> validate_length(:root_path, max: 4096, count: :graphemes)
+    |> validate_length(:specs_path, max: 4096, count: :graphemes)
+    |> validate_length(:base_branch, max: 255, count: :graphemes)
     |> unique_constraint(:git_common_dir)
   end
 end

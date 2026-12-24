@@ -14,7 +14,7 @@ defmodule Boss.Agents.Role do
     |> cast(attrs, [:name])
     |> update_change(:name, &trim/1)
     |> validate_required([:name])
-    |> validate_length(:name, min: 1, max: 80)
+    |> validate_length(:name, min: 1, max: 80, count: :graphemes)
     |> unique_constraint(:name)
     |> reject_standard()
   end
