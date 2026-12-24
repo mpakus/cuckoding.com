@@ -43,6 +43,52 @@ defmodule Boss.AutopilotTest do
     assert {:ok, nil} = Autopilot.current(c.project.id + 1)
   end
 
+  for opts <- [
+        [],
+        [parallel: false, spec_loop: false, max_passes: 1],
+        [parallel: true, spec_loop: false],
+        [parallel: false, spec_loop: true]
+      ] do
+    @opts opts
+    test "Start replay keeps the original loop and pool settings #{inspect(opts)}", c do
+      command = Ecto.UUID.generate()
+      ids = Enum.map(c.tasks, & &1.id)
+
+      start = fn opts ->
+        Autopilot.admit(c.project.id, command, ids, "true", "codex", false, nil, opts)
+      end
+
+      assert {:ok, batch} = start.(@opts)
+      task(c.project.id, "later")
+      assert {:ok, ^batch} = start.(@opts)
+
+      for key <- [:spec_loop, :parallel] do
+        changed = Keyword.put(@opts, key, !Keyword.get(@opts, key, false))
+        assert {:error, :idempotency_conflict} = start.(changed)
+      end
+
+      assert {:ok, ^batch} = Autopilot.current(c.project.id)
+      assert Repo.aggregate(AutopilotBatch, :count) == 1
+      assert Repo.aggregate(Request, :count) == length(ids)
+    end
+  end
+
+  test "invalid Start options cannot be admitted or replayed", c do
+    command = Ecto.UUID.generate()
+    ids = Enum.map(c.tasks, & &1.id)
+
+    start = fn opts ->
+      Autopilot.admit(c.project.id, command, ids, "true", "codex", false, nil, opts)
+    end
+
+    assert {:error, :invalid_command} = start.(nil)
+    assert {:ok, batch} = start.([])
+    assert {:error, :invalid_command} = start.(%{parallel: false})
+    assert {:error, :invalid_command} = start.(parallel: "false")
+    assert {:error, :invalid_command} = start.(spec_loop: nil)
+    assert {:ok, ^batch} = Autopilot.current(c.project.id)
+  end
+
   test "partial or stale selection is rejected atomically and fresh recovery includes Failed",
        c do
     [first | rest] = c.tasks

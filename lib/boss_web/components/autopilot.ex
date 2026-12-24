@@ -205,6 +205,9 @@ defmodule BossWeb.Autopilot do
           tasks: tasks,
           auto_recover_interrupted: interrupted != [],
           spec_loop: spec_loop,
+          parallel:
+            !planning? and
+              Boss.Projects.RoleBindings.implementer_pool_size(socket.assigns.project.id) > 1,
           text: text,
           reviewer: reviewer
         }
@@ -317,17 +320,10 @@ defmodule BossWeb.Autopilot do
               request.tasks
             end
 
-          pool_size = Boss.Projects.RoleBindings.implementer_pool_size(project)
-          spec_loop? = Map.get(request, :spec_loop, true)
-
-          if pool_size > 1 or spec_loop? do
-            Engine.start_loop(project, request.id, tasks, request.text, request.reviewer,
-              parallel: pool_size > 1,
-              spec_loop: spec_loop?
-            )
-          else
-            Engine.start(project, request.id, tasks, request.text, request.reviewer)
-          end
+          Engine.start_loop(project, request.id, tasks, request.text, request.reviewer,
+            parallel: request.parallel,
+            spec_loop: request.spec_loop
+          )
 
         :pause ->
           Engine.pause(project, request.batch, request.version)
@@ -502,6 +498,7 @@ defmodule BossWeb.Autopilot do
   defp confirm_start(socket, batch) do
     with %{kind: :start, id: id, tasks: tasks, text: text, reviewer: reviewer} = pending <-
            socket.assigns.pending,
+         %{parallel: parallel, spec_loop: spec_loop} <- pending,
          %{id: project} when is_integer(project) and project > 0 <- socket.assigns.project,
          true <-
            is_binary(id) and is_list(tasks) and Boss.Agents.Metadata.review_runner?(reviewer),
@@ -514,6 +511,7 @@ defmodule BossWeb.Autopilot do
            config_hash: ^hash,
            reviewer: ^reviewer
          } <- batch,
+         true <- Engine.matches_start_options?(batch, parallel: parallel, spec_loop: spec_loop),
          true <-
            saved_tasks == tasks or
              (Map.get(pending, :auto_recover_interrupted, false) and is_list(saved_tasks)) do
@@ -734,7 +732,7 @@ defmodule BossWeb.Autopilot do
         ])
       end
 
-    loop_cfg = if assigns.batch, do: Engine.loop_info(assigns.batch.id)
+    loop_cfg = if assigns.batch, do: Map.get(assigns.batch, :loop_cfg)
 
     assigns =
       assign(assigns,
