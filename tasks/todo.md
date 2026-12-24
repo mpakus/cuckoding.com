@@ -1101,3 +1101,9 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
   the publication to the reviewed checks and rerun them in a fresh checkout.
 - [x] Reproduce and fix stale CLI notes and hover text in the Autopilot
   diagram. Reopen the completed batch and verify both Done labels.
+
+## Live factory trials and maintenance — 2026-12-24
+
+- [x] Bind new planning requests to the selected provider and keep non-Codex
+  model settings across retries. Verify CLI flags with a fixture and replay
+  a [migrated completed project](../.worklog/2026-12-24.md#planner-authorization).

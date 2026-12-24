@@ -1,6 +1,7 @@
 defmodule Boss.IntakeStartPolicyTest do
   use Boss.DataCase, async: false
   alias Boss.Repo
+  alias Boss.Agents.{Detections, Roles}
   alias Boss.Projects.{ImplementerPoolItem, Intake, Project}
 
   setup do
@@ -15,6 +16,123 @@ defmodule Boss.IntakeStartPolicyTest do
       })
 
     %{project: project}
+  end
+
+  test "a recoverable malformed plan cannot send the brief to a different Analytic", %{
+    project: project
+  } do
+    role = configure_planners(["claude", "cursor"])
+    request = admit_planning(project)
+    :ok = pin_workspace(request, project)
+    assert {:ok, first} = Intake.begin_attempt(request.id)
+    assert first.model_profile["model"] == "claude"
+    assert {:ok, _} = Intake.finish_attempt(first.id, invalid_report())
+    assert {:ok, _} = Roles.assign(role.id, ["cursor"])
+    assert {:ok, second} = Intake.begin_attempt(request.id)
+    assert second.model_profile == first.model_profile
+    assert second.previous_attempt_id == first.id
+  end
+
+  test "a role edit after Start cannot replace the planner before workspace preparation", %{
+    project: project
+  } do
+    role = configure_planners(["claude"])
+    request = admit_planning(project)
+    assert {:ok, _} = Roles.assign(role.id, [])
+    assert :ok = pin_workspace(request, project)
+    assert {:ok, first} = Intake.begin_attempt(request.id)
+    assert first.model_profile["model"] == "claude"
+  end
+
+  test "SQLite rejects a different provider before even the first attempt", %{project: project} do
+    configure_planners(["claude"])
+    request = admit_planning(project)
+    :ok = pin_workspace(request, project)
+
+    assert {:error, _} =
+             Repo.query(
+               """
+               INSERT INTO project_intake_attempts(id,request_id,number,source_base,model_profile,status,receipt,inserted_at,updated_at)
+               VALUES(?,?,1,?,?,'running','{}',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+               """,
+               [
+                 Ecto.UUID.generate(),
+                 request.id,
+                 String.duplicate("a", 40),
+                 JSON.encode!(%{model: "cursor", reasoning_effort: "high"})
+               ]
+             )
+
+    assert Intake.attempts(request.id) == []
+  end
+
+  test "an assigned alternative cannot waive a saved Codex catalog requirement", %{
+    project: project
+  } do
+    request = admit_planning(project)
+    configure_planners(["claude"])
+    assert Intake.planner(Intake.get_request(request.id)) == "codex"
+    assert {:error, :catalog_invalid} = pin_workspace(request, project)
+    assert Intake.attempts(request.id) == []
+  end
+
+  defp configure_planners(ids) do
+    Detections.save_scan(
+      for id <- [:claude, :cursor] do
+        %{
+          id: id,
+          name: Atom.to_string(id),
+          path: "/tools/#{id}",
+          version: "1.0.0",
+          probe_status: :ok,
+          auth_status: :configured,
+          capabilities: %{},
+          errors: [],
+          models: []
+        }
+      end
+    )
+
+    role = Enum.find(Roles.list(), &(&1.kind == "analytic"))
+    {:ok, _} = Roles.assign(role.id, ids)
+    role
+  end
+
+  defp admit_planning(project) do
+    {:ok, {:new, request}} =
+      Intake.admit(project.id, Ecto.UUID.generate(), "true", "codex", false, false)
+
+    request
+  end
+
+  defp pin_workspace(r, project) do
+    Intake.pin(r.id, %{
+      "project_id" => to_string(project.id),
+      "run_id" => r.id,
+      "repo_path" => project.root_path,
+      "git_common_dir" => project.git_common_dir,
+      "base_branch" => "main",
+      "base_commit" => String.duplicate("a", 40),
+      "path" => project.root_path <> "/work",
+      "branch" => "boss/" <> r.id
+    })
+  end
+
+  defp invalid_report do
+    %{
+      "status" => "failed",
+      "cleanup" => "group_empty",
+      "outcome" => "invalid_report",
+      "exit_kind" => "exit",
+      "exit_code" => 0,
+      "signal" => nil,
+      "eof" => %{"stdout" => true, "stderr" => true},
+      "usage" => %{},
+      "error_class" => nil,
+      "report_bytes" => 120,
+      "validation_code" => "invalid_dependencies",
+      "plan_hash" => nil
+    }
   end
 
   for parallel <- [false, true], loop <- [false, true] do

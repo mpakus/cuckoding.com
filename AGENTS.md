@@ -91,6 +91,8 @@
   at or above 1.8.19, LiveView at or above 1.2.18 and YAML Elixir at or above
   2.13.1 on their current minor lines. Verify the transitive DBConnection lock
   resolves to 2.10.3 or later with the release workflow's Hex audit.
+  Keep character-based length checks explicit with `count: :graphemes` on
+  Ecto 3.15. Preserve byte limits and original Unicode strings.
   Seed historical migration fixtures against their old schema. Apply independent
   schema additions before calling current contexts without advancing the migration
   under test.
@@ -372,6 +374,10 @@
   Compare later file observations with their underlying source revision.
   See [the implemented architecture](docs/ARCHITECTURE.md).
 - Documentation projects use one explicit persisted intake before Autopilot.
+  New Starts and replans pin planner policy 1 inside the immutable Start
+  policy. Keep the selected runner across attempts, including non-Codex
+  model and effort settings. Codex retries use the saved catalog. Retain the
+  original selection rules for requests without this nested policy.
   New planning_version1 retains at most three immutable model attempts under one
   absolute deadline. Save model/source intent before effects and sanitized receipt
   before handoff; bind generated tasks to the latest successful plan hash. Preserve

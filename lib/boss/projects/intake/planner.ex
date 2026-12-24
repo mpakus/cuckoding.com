@@ -20,7 +20,7 @@ defmodule Boss.Projects.Intake.Planner do
   end
 
   defp do_run(project, request_id) do
-    request = Boss.Repo.get!(Intake.Request, request_id)
+    request = Intake.get_request(request_id)
     deadline = if Map.get(request, :planning_version, 0) == 1, do: now() + @planning_ms
     timer = deadline_timer(deadline)
     opts = git_options(deadline)
@@ -49,14 +49,7 @@ defmodule Boss.Projects.Intake.Planner do
   end
 
   defp prepare_models(%{routing_version: 2, model_catalog: catalog} = request) do
-    if Boss.Agents.Roles.analytic(
-         Boss.Agents.Roles.implementer(request.project_id),
-         request.project_id
-       ) in [
-         "claude",
-         "cursor",
-         "opencode"
-       ] do
+    if Intake.planner(request) in ["claude", "cursor", "opencode"] do
       {:ok, request}
     else
       if catalog == %{} do
@@ -153,6 +146,15 @@ defmodule Boss.Projects.Intake.Planner do
     :throw, {:halt, reason} -> {:error, reason}
   end
 
+  defp planner_selection(%{
+         start_policy: %{
+           "planner" => %{"version" => 1, "model_id" => id, "reasoning_effort" => effort}
+         }
+       }),
+       do: %{model_id: id, reasoning_effort: effort}
+
+  defp planner_selection(_), do: nil
+
   defp attempt(project, workspace, intent, docs, request, deadline, previous) do
     with :ok <- verify_current(project, workspace, intent, deadline),
          {:ok, prompt} <- prompt(workspace.base_commit, docs, request.check_config, previous),
@@ -166,6 +168,7 @@ defmodule Boss.Projects.Intake.Planner do
               prompt,
               &decode_detailed(&1, Map.keys(docs)),
               attempt.model_profile,
+              selection: planner_selection(request),
               implementer:
                 if(attempt.model_profile["model"] in ["claude", "cursor", "opencode"],
                   do: attempt.model_profile["model"],

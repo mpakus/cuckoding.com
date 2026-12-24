@@ -28,10 +28,15 @@ to this planner.
 A read-only planner using your assigned **Analytic** agent (`Codex`, `Claude
 Code`, `Cursor Agent` or `OpenCode`) compares committed Markdown with the code
 at the saved Git base and returns up to 32 outstanding tasks. Planning version 1
-allows at most three attempts under one 20-minute deadline. On a recoverable
-failure, Codex tries a different eligible model. Other planners can use another
-assigned non-Codex Analytic or reuse the original runner. BOSS records the
-source commit and Codex model or other runner ID before each attempt.
+allows at most three attempts under one 20-minute deadline. New Starts and
+replans save the Analytic runner at authorization. Codex can retry with a
+different eligible model from the saved catalog. Claude, Cursor and OpenCode
+keep the selected runner, model and effort settings on a retry. A CLI default
+still means that CLI chooses the model. Cursor retains its existing fallback
+to `auto` if the selected model is unavailable. Later role edits apply to future
+planning requests. Historical requests without a planner pin keep their old
+routing rules, which allowed another assigned non-Codex Analytic on retry.
+BOSS records the source commit and Codex model or other runner ID before each attempt.
 The panel shows the attempts. Receipts retain validation codes, error classes
 and response size without raw model output. BOSS validates the source paths
 and dependency graph, then saves the generated task specifications and batch

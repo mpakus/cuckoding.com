@@ -64,8 +64,36 @@ defmodule Boss.Projects.Intake do
     )
   end
 
+  @doc false
+  def get_request(id), do: read_request(from r in Request, where: r.id == ^id)
+
+  @doc false
+  def planner(%Request{start_policy: %{"planner" => %{"version" => 1, "runner" => runner}}}),
+    do: runner
+
+  def planner(%Request{project_id: id}), do: assigned_planner(id)
+
+  defp assigned_planner(id),
+    do: Boss.Agents.Roles.analytic(Boss.Agents.Roles.implementer(id), id)
+
+  defp planner_policy(project) do
+    runner = assigned_planner(project)
+    pin = %{"version" => 1, "runner" => runner}
+
+    if runner == "codex" do
+      pin
+    else
+      selection = Boss.Agents.Roles.selection_for("analytic", runner, project)
+
+      Map.merge(pin, %{
+        "model_id" => selection.model_id,
+        "reasoning_effort" => selection.reasoning_effort
+      })
+    end
+  end
+
   def policy(id) do
-    request = read_request(from r in Request, where: r.id == ^id)
+    request = get_request(id)
 
     case request && request.start_policy do
       nil ->
@@ -218,6 +246,7 @@ defmodule Boss.Projects.Intake do
 
                   %{
                     "version" => 1,
+                    "planner" => planner_policy(project),
                     "spec_loop" => spec_loop || false,
                     "previous_intake_id" => previous_intake_id,
                     "parallel" => Projects.RoleBindings.implementer_pool_size(project) > 1
@@ -286,16 +315,13 @@ defmodule Boss.Projects.Intake do
 
   def pin(id, workspace) do
     case transaction(fn ->
-           case Repo.get(Request, id) do
+           case get_request(id) do
              %Request{status: "planning", stop_requested: true} ->
                Repo.rollback(:cancelled)
 
              %Request{status: "planning", workspace: empty} = request when empty == %{} ->
                unless request.routing_version == 1 or
-                        Boss.Agents.Roles.analytic(
-                          Boss.Agents.Roles.implementer(request.project_id),
-                          request.project_id
-                        ) != "codex" or
+                        planner(request) != "codex" or
                         Boss.Agents.ModelCatalog.validate(request.model_catalog) == :ok,
                       do: Repo.rollback(:catalog_invalid)
 
@@ -312,11 +338,14 @@ defmodule Boss.Projects.Intake do
 
   def set_model_catalog(id, snapshot) do
     transaction(fn ->
-      case Repo.get(Request, id) do
+      case get_request(id) do
         %Request{status: "planning", stop_requested: true} ->
           Repo.rollback(:cancelled)
 
         %Request{status: "planning", routing_version: 2} = request ->
+          if match?(%{"planner" => _}, request.start_policy) and planner(request) != "codex",
+            do: Repo.rollback(:catalog_invalid)
+
           unless Boss.Agents.ModelCatalog.validate(snapshot) == :ok,
             do: Repo.rollback(:catalog_invalid)
 

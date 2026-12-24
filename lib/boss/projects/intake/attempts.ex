@@ -15,19 +15,12 @@ defmodule Boss.Projects.Intake.Attempts do
 
   def begin(id) do
     transact(fn ->
-      request = Repo.get(Request, id) || Repo.rollback(:not_found)
+      request = Intake.get_request(id) || Repo.rollback(:not_found)
       ensure_planning!(request)
       if request.planning_version != 1, do: Repo.rollback(:legacy_planning)
       if request.workspace == %{}, do: Repo.rollback(:invalid_intent)
 
-      planner =
-        if request.model_catalog != %{},
-          do: "codex",
-          else:
-            Boss.Agents.Roles.analytic(
-              Boss.Agents.Roles.implementer(request.project_id),
-              request.project_id
-            )
+      planner = if request.model_catalog != %{}, do: "codex", else: Intake.planner(request)
 
       unless planner != "codex" or
                Boss.Agents.ModelCatalog.validate(request.model_catalog) == :ok,
@@ -220,6 +213,12 @@ defmodule Boss.Projects.Intake.Attempts do
     |> length() >= 2
   end
 
+  defp select!(%{start_policy: %{"planner" => %{"version" => 1}}}, _, planner)
+       when planner in ["claude", "cursor", "opencode"] do
+    %{"model" => planner, "reasoning_effort" => "high"}
+  end
+
+  # Earlier requests selected from the live role bindings on each retry.
   defp select!(_request, [], planner) when planner in ["claude", "cursor", "opencode"] do
     %{"model" => planner, "reasoning_effort" => "high"}
   end

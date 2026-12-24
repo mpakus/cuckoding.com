@@ -44,6 +44,8 @@ postcheck stages must run tests.
 5. Under **Autopilot → Controls**, choose or enter the **Required executable check**.
    Keep **Auto-loop (up to 2 passes)** to allow spec refinement, then choose
    **Start Autopilot**. This authorizes local integration as well as execution.
+   Planning retries keep the selected Analytic runner. Codex may choose
+   another eligible model from its saved catalog.
 
 Already have a repository? [Commit your brief](../README.md#start-with-one-markdown-file)
 in a subdirectory, then use **Connect repository → Plan tasks from documentation → Add project**.

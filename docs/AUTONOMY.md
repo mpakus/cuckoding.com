@@ -116,8 +116,11 @@ This recovery loop covers managed delivery planning, implementation, checks and
 review. New documentation intakes separately pin planning version 1 with up to
 three read-only attempts under one 20-minute deadline. BOSS saves the source
 commit, selected model or runner and validation receipts. After a recoverable
-failure Codex chooses a different eligible strong model. Non-Codex intake can
-use another assigned non-Codex Analytic or repeat the original runner.
+failure Codex chooses a different eligible strong model. The nested planner
+policy (version 1) binds new documentation planning attempts to the original
+runner. Non-Codex attempts reuse its configured model and effort, including
+explicit CLI defaults. Older requests without that pin retain their original
+retry selection rules.
 The original documents and fixed failure diagnosis guide the replacement plan.
 The latest valid plan hash binds task creation; historical planning version 0 and
 failed requests are unchanged. Stop, unknown cleanup, drift and shared provider

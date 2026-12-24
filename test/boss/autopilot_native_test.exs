@@ -113,6 +113,62 @@ defmodule Boss.AutopilotNativeTest do
     }
   end
 
+  @tag greenfield: true
+  test "planning and retry use the model and effort selected at Start", c do
+    alias Boss.Agents.{Detections, ModelDiscovery, Roles}
+    alias Boss.Projects.Intake
+    cli = Path.join(c.root, "bin/claude")
+
+    File.write!(cli, ~S"""
+    #!/usr/bin/env python3
+    import json, os, sys
+    from pathlib import Path
+    sys.stdin.read()
+    path = Path(os.environ["BOSS_AUTOPILOT_GATES"]) / "planner-flags"
+    report = {"tasks": []} if path.exists() else {}
+    with path.open("a") as f:
+        print(*(sys.argv[sys.argv.index(flag) + 1] for flag in ("--model", "--effort")), file=f)
+    print(json.dumps({"type":"result","subtype":"success","is_error":False,"structured_output":report}))
+    """)
+
+    File.chmod!(cli, 0o700)
+
+    Detections.save_scan([
+      %{
+        id: :claude,
+        name: "Claude",
+        path: cli,
+        version: "1.0.0",
+        probe_status: :ok,
+        auth_status: :configured,
+        capabilities: %{},
+        errors: [],
+        models: ModelDiscovery.claude_models()
+      }
+    ])
+
+    role = Enum.find(Roles.list(), &(&1.kind == "analytic"))
+
+    assign = fn model, effort ->
+      {:ok, _} =
+        Roles.assign(role.id, ["claude"], %{
+          "claude" => %{"model_id" => model, "reasoning_effort" => effort}
+        })
+    end
+
+    assign.("claude-opus-4-6", "high")
+
+    {:ok, {:new, request}} =
+      Intake.admit(c.project.id, Ecto.UUID.generate(), "true", "codex", false, false)
+
+    assign.("claude-sonnet-4-6", "medium")
+    assert {:ok, %{tasks: []}} = Intake.Planner.run(c.project, request.id)
+    assert [%{status: "failed"}, %{status: "finished"}] = Intake.attempts(request.id)
+
+    assert File.read!(Path.join(c.gates, "planner-flags")) ==
+             String.duplicate("claude-opus-4-6 high\n", 2)
+  end
+
   defp prepare_project(source, %{greenfield: true}) do
     {:ok, project} = Projects.Bootstrap.create(source, @greenfield_brief)
     configure_git(source)
