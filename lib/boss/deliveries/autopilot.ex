@@ -109,9 +109,26 @@ defmodule Boss.Deliveries.Autopilot do
     if loop_table_ready?() do
       Repo.get(AutopilotLoopConfig, batch_id)
     end
-  rescue
-    _ -> nil
   end
+
+  @doc false
+  def matches_start_options?(%{loop_cfg: nil}, opts) do
+    # Historical and sequential single-pass batches have no loop row.
+    Keyword.get(opts, :parallel, false) == false and Keyword.get(opts, :spec_loop, false) == false
+  end
+
+  def matches_start_options?(%{loop_cfg: %AutopilotLoopConfig{} = saved}, opts) do
+    parallel = saved.parallel_enabled == 1
+    spec_loop = saved.spec_loop_enabled == 1
+
+    parallel == Keyword.get(opts, :parallel, false) and
+      spec_loop == Keyword.get(opts, :spec_loop, false) and
+      saved.loop_pass == Keyword.get(opts, :loop_pass, 1) and
+      saved.max_passes == Keyword.get(opts, :max_passes, 2) and
+      saved.parent_autopilot_id == Keyword.get(opts, :parent_autopilot_id)
+  end
+
+  def matches_start_options?(_, _), do: false
 
   def owns_request?(id), do: Repo.get(AutopilotItem, id) != nil
 
@@ -198,6 +215,9 @@ defmodule Boss.Deliveries.Autopilot do
   def admit(project, command, tasks, text, reviewer, owned \\ false, intake \\ nil, opts \\ []) do
     with true <-
            is_integer(project) and project > 0 and Boss.Agents.Metadata.review_runner?(reviewer),
+         true <- Keyword.keyword?(opts),
+         true <- is_boolean(Keyword.get(opts, :parallel, false)),
+         true <- is_boolean(Keyword.get(opts, :spec_loop, false)),
          {:ok, _} <- Ecto.UUID.cast(command),
          true <-
            is_list(tasks) and length(tasks) in 1..256 and
@@ -207,7 +227,9 @@ defmodule Boss.Deliveries.Autopilot do
         case Repo.get_by(AutopilotBatch, project_id: project, command_id: command) do
           %{task_ids: ^tasks, check_config: ^config, config_hash: ^hash, reviewer: ^reviewer} =
               batch ->
-            view(batch)
+            saved = view(batch)
+            unless matches_start_options?(saved, opts), do: Repo.rollback(:idempotency_conflict)
+            saved
 
           %AutopilotBatch{} ->
             Repo.rollback(:idempotency_conflict)
@@ -1037,7 +1059,11 @@ defmodule Boss.Deliveries.Autopilot do
             stages: Map.get(notes, request.delivery_id, [])
           }
 
-    batch |> Map.from_struct() |> Map.drop([:__meta__]) |> Map.put(:items, items)
+    batch
+    |> Map.from_struct()
+    |> Map.drop([:__meta__])
+    |> Map.put(:items, items)
+    |> Map.put(:loop_cfg, loop_info(batch.id))
   end
 
   defp stage_notes([]), do: %{}
@@ -1095,8 +1121,6 @@ defmodule Boss.Deliveries.Autopilot do
     Repo.query!(
       "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='autopilot_loop_configs')"
     ).rows == [[1]]
-  rescue
-    _ -> false
   end
 
   defp parallel_batch?(batch_id) do
@@ -1106,7 +1130,7 @@ defmodule Boss.Deliveries.Autopilot do
     end
   end
 
-  defp maybe_insert_loop_config!(batch, opts) when is_list(opts) do
+  defp maybe_insert_loop_config!(batch, opts) do
     parallel? = Keyword.get(opts, :parallel, false)
     spec_loop? = Keyword.get(opts, :spec_loop, false)
 
@@ -1124,8 +1148,6 @@ defmodule Boss.Deliveries.Autopilot do
       |> Repo.insert!()
     end
   end
-
-  defp maybe_insert_loop_config!(_, _), do: :ok
 
   defp complete?(batch),
     do:

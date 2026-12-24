@@ -264,10 +264,35 @@ defmodule BossWeb.AutopilotLiveTest do
       assert refused.assigns.pending == nil
     end
 
-    {:noreply, started} = Autopilot.handle_event("start", %{}, edited)
+    pool =
+      for position <- [0, 1] do
+        Repo.insert!(%Projects.ImplementerPoolItem{
+          project_id: c.project.id,
+          agent_id: "codex",
+          model_id: "model-#{position}",
+          binding_tag: "member-#{position}",
+          position: position
+        })
+      end
 
-    assert %{kind: :start, tasks: [12], text: "mix   test", reviewer: "claude"} =
-             started.assigns.pending
+    {:noreply, started} = Autopilot.handle_event("start", %{"spec_loop" => "false"}, edited)
+
+    assert %{
+             kind: :start,
+             tasks: [12],
+             text: "mix   test",
+             reviewer: "claude",
+             parallel: true,
+             spec_loop: false
+           } = started.assigns.pending
+
+    Enum.each(pool, &Repo.delete!/1)
+    assert Projects.RoleBindings.implementer_pool_size(c.project.id) == 1
+
+    {:noreply, retried} =
+      Autopilot.handle_event("retry", %{}, Phoenix.Component.assign(started, acting: false))
+
+    assert retried.assigns.pending == started.assigns.pending
   end
 
   test "a published brief shows the exact commit, coverage and only recorded models", c do
@@ -523,6 +548,8 @@ defmodule BossWeb.AutopilotLiveTest do
 
     for saved <- [
           nil,
+          Map.delete(batch, :loop_cfg),
+          %{batch | loop_cfg: %{}},
           %{batch | command_id: Ecto.UUID.generate()},
           %{batch | project_id: c.project.id + 1},
           %{batch | task_ids: Enum.reverse(batch.task_ids)},
@@ -543,6 +570,8 @@ defmodule BossWeb.AutopilotLiveTest do
     assert stale.assigns == socket.assigns
 
     for changed <- [
+          Map.delete(request, :parallel),
+          Map.delete(request, :spec_loop),
           %{request | id: nil},
           %{request | tasks: "all"},
           %{request | text: nil},
@@ -558,6 +587,38 @@ defmodule BossWeb.AutopilotLiveTest do
 
       assert uncertain.assigns.pending == changed
       assert uncertain.assigns.command == request.id
+    end
+  end
+
+  test "an uncertain Start only resolves with the originally requested loop and parallel settings",
+       c do
+    {socket, request, _} = uncertain_start(c)
+
+    assert {:ok, batch} =
+             Engine.admit(
+               c.project.id,
+               request.id,
+               request.tasks,
+               request.text,
+               request.reviewer,
+               false,
+               nil,
+               parallel: true,
+               spec_loop: false
+             )
+
+    for {parallel, loop} <- [{true, true}, {false, false}, {true, false}] do
+      pending = Map.merge(request, %{parallel: parallel, spec_loop: loop})
+      original = %{socket | assigns: %{socket.assigns | pending: pending}}
+      {:noreply, loaded} = Autopilot.handle_async({:load, 3}, {:ok, {:ok, batch}}, original)
+
+      if parallel and not loop do
+        assert loaded.assigns.pending == nil
+        refute loaded.assigns.command == request.id
+      else
+        assert loaded.assigns.pending == pending
+        assert loaded.assigns.command == request.id
+      end
     end
   end
 
@@ -772,6 +833,8 @@ defmodule BossWeb.AutopilotLiveTest do
       id: Ecto.UUID.generate(),
       tasks: [c.first.task.id, c.second.task.id],
       text: "  mix   test  ",
+      parallel: false,
+      spec_loop: false,
       reviewer: "claude"
     }
 
@@ -785,6 +848,7 @@ defmodule BossWeb.AutopilotLiveTest do
       check_config: config,
       config_hash: hash,
       reviewer: request.reviewer,
+      loop_cfg: nil,
       status: "running",
       version: 0,
       reason: nil,
