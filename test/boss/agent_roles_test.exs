@@ -1,6 +1,7 @@
 defmodule Boss.AgentRolesTest do
   use Boss.DataCase, async: false
   alias Boss.Agents.{Detections, ModelDiscovery, Roles}
+  alias Boss.Projects.{Project, RoleBindings}
 
   setup do
     authorize_agents([:codex, :claude, :cursor])
@@ -27,6 +28,64 @@ defmodule Boss.AgentRolesTest do
     role = Enum.find(Roles.list(), &(&1.kind == "implementer"))
     assert {:ok, _} = Roles.assign(role.id, ["cursor"])
     assert Roles.implementer() == "cursor"
+  end
+
+  test "merging enabled Implementers leaves one assignment without rewriting running work" do
+    both = project("both")
+    only_old = project("old")
+    only_target = project("target")
+
+    model = %{model_id: "gpt-6.1-sol"}
+
+    {:ok, old} =
+      Roles.add_binding("implementer", "codex", Map.put(model, :reasoning_effort, "high"))
+
+    {:ok, target} = Roles.add_binding("implementer", "codex", model)
+    {:ok, other} = Roles.add_binding("implementer", "cursor")
+    {:ok, _} = RoleBindings.enable_all_implementers(both.id)
+    {:ok, _} = RoleBindings.select(only_old.id, "implementer", "member:#{old.id}")
+    {:ok, _} = RoleBindings.select(only_target.id, "implementer", "member:#{target.id}")
+
+    {:ok, %{task: task}} =
+      Boss.Projects.record_spec(both.id, %{
+        relative_path: "task.md",
+        title: "Task",
+        original_text: "# Task"
+      })
+
+    {:ok, {:new, delivery}} =
+      Boss.Deliveries.admit(both.id, task.id, Ecto.UUID.generate(), "true")
+
+    assert %{member_id: old_id, reasoning_effort: "high"} =
+             original = RoleBindings.pinned_implementer(delivery)
+
+    assert old_id == old.id
+
+    assert {:ok, ^target} = Roles.update_binding(old.id, "codex", model)
+    assert RoleBindings.pinned_implementer(delivery) == original
+
+    assert Enum.map(RoleBindings.for_project(both.id)["implementer"].pool, & &1.id) == [
+             target.id,
+             other.id
+           ]
+
+    for project <- [both, only_old, only_target] do
+      assert RoleBindings.for_project(project.id)["implementer"].active.id == target.id
+      assert RoleBindings.implementer_pool_size(project.id) == if(project == both, do: 2, else: 1)
+      assert RoleBindings.pick_implementer_for_task(project.id, 1).member_id == target.id
+    end
+  end
+
+  test "changing an Implementer to an enabled CLI default adopts the existing pool slot" do
+    project = project("default")
+    {:ok, _} = RoleBindings.select(project.id, "implementer", "agent:codex")
+    {:ok, member} = Roles.add_binding("implementer", "codex", %{model_id: "gpt-6.1-sol"})
+    {:ok, _} = RoleBindings.select(project.id, "implementer", "member:#{member.id}")
+    assert RoleBindings.implementer_pool_size(project.id) == 2
+
+    assert {:ok, _} = Roles.update_binding(member.id, "codex", %{})
+    assert RoleBindings.implementer_pool_size(project.id) == 1
+    assert RoleBindings.pick_implementer_for_task(project.id, 1).member_id == member.id
   end
 
   test "standard roles are present and keep their jobs" do
@@ -231,6 +290,16 @@ defmodule Boss.AgentRolesTest do
     reviewer = Enum.find(Roles.list(), &(&1.kind == "reviewer"))
     assert {:error, :unknown_agent} = Roles.assign(reviewer.id, ["cursor", "editor"])
     assert reviewer.agent_ids == []
+  end
+
+  defp project(name) do
+    Repo.insert!(%Project{
+      name: name,
+      root_path: "/#{name}",
+      git_common_dir: "/#{name}/.git",
+      specs_path: "/#{name}/specs",
+      base_branch: "main"
+    })
   end
 
   defp authorize_agents(ids) do
