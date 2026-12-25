@@ -145,7 +145,7 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
     assert batch_id == batch.id
 
     # Second advance launches task 2 IN PARALLEL while del1 is still planning!
-    assert {:ok, {:launch, :deliver, del2, ^batch_id}} = Autopilot.advance()
+    assert {:ok, {:launch, :deliver, del2, ^batch_id}} = Autopilot.advance(nil, [del1.id])
     assert del1.id != del2.id
 
     b1 = Repo.get!(ImplementerBinding, del1.id)
@@ -173,6 +173,8 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
         "Reviewer requested idempotency key validation."
       )
 
+    # A terminal receipt alone cannot authorize a second pass while a worker is owned.
+    assert {:ok, :waiting} = Autopilot.advance(nil, [del2.id])
     assert {:ok, {:restarted_loop, pass2}} = Autopilot.advance()
     assert pass2.id != batch.id
     assert pass2.status == "running"

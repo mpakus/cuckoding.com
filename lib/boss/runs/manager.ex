@@ -369,7 +369,7 @@ defmodule Boss.Runs.Manager do
         {:noreply, schedule(state, 500)}
 
       true ->
-        case Autopilot.advance(state.autopilot_cursor) do
+        case Autopilot.advance(state.autopilot_cursor, Map.keys(state.active)) do
           {:ok, {:launch, kind, run, batch}} ->
             execute =
               if kind == :integrate, do: state.integration_worker, else: state.delivery_worker

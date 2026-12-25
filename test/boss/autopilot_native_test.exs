@@ -322,6 +322,67 @@ defmodule Boss.AutopilotNativeTest do
     assert replay.status == "completed"
   end
 
+  @tag greenfield: true
+  test "parallel Autopilot waits for the linked delivery worker to exit before integration", c do
+    alias Boss.Projects.{Intake, RoleBindings}
+    System.put_env("BOSS_AUTOPILOT_MODE", "greenfield_empty")
+
+    for model <- ~w(gpt-5.6-sol gpt-5.6-terra) do
+      assert {:ok, _} =
+               RoleBindings.select(c.project.id, "implementer", "saved:codex:#{model}")
+    end
+
+    parent = self()
+
+    worker = fn delivery, repo, manager ->
+      Boss.Deliveries.Worker.execute(delivery, repo, manager)
+      send(parent, {:held, delivery.id, self()})
+
+      receive do
+        :release -> :ok
+      end
+    end
+
+    manager =
+      start_supervised!(
+        {Manager, name: nil, registry: @registry, repo: c.repo, delivery_worker: worker}
+      )
+
+    check = Path.expand("../fixtures/greenfield_brief_check.py", __DIR__)
+
+    assert {:ok, _} =
+             Intake.start(
+               c.project.id,
+               Ecto.UUID.generate(),
+               ~s|python3 "#{check}"|,
+               "codex",
+               false,
+               manager
+             )
+
+    assert_receive {:held, id, pid}, 60_000
+    assert {:ok, %{loop_cfg: %{parallel_enabled: 1}}} = Autopilot.current(c.project.id)
+
+    # Deliver a scheduler tick while the approval is committed but the worker is still alive.
+    {_, tag} = :sys.get_state(manager).queue_timer
+    send(manager, {:queue_tick, tag})
+    assert {_, ^pid} = :sys.get_state(manager).active[id]
+    assert [{^id, _, ^pid}] = :ets.lookup(@registry, id)
+
+    assert %{status: "ready_to_merge", integration_command_id: nil} =
+             Deliveries.get(c.project.id, id)
+
+    send(pid, :release)
+
+    eventually(
+      fn -> match?({:ok, %{status: "completed"}}, Autopilot.current(c.project.id)) end,
+      3000
+    )
+
+    assert Deliveries.get(c.project.id, id).status == "done"
+    assert :sys.get_state(manager).active == %{}
+  end
+
   for {mode, expected_count} <- [greenfield: 2, greenfield_empty: 1] do
     @tag documentation: true, greenfield: true, replan: mode == :greenfield_empty
     test "one Markdown file passes independent whole-brief acceptance (#{mode})", c do
