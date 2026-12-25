@@ -382,7 +382,7 @@ defmodule Boss.Deliveries.Autopilot do
   end
 
   @doc false
-  def advance(cursor \\ nil) do
+  def advance(cursor \\ nil, owned_ids \\ []) do
     pinned(fn ->
       preflight = preflight()
 
@@ -390,7 +390,7 @@ defmodule Boss.Deliveries.Autopilot do
         fn ->
           case Repo.one(from b in AutopilotBatch, where: b.status == "running") do
             nil -> :idle
-            batch -> advance_batch(batch, preflight, cursor)
+            batch -> advance_batch(batch, preflight, cursor, owned_ids)
           end
         end,
         mode: :immediate
@@ -433,7 +433,7 @@ defmodule Boss.Deliveries.Autopilot do
     end
   end
 
-  defp advance_batch(batch, preflight, cursor) do
+  defp advance_batch(batch, preflight, cursor, owned_ids) do
     unless complete?(batch), do: Repo.rollback(:incomplete_autopilot)
 
     if cancelling?(batch.id) do
@@ -442,7 +442,7 @@ defmodule Boss.Deliveries.Autopilot do
       case loop_info(batch.id) do
         %AutopilotLoopConfig{} = cfg
         when cfg.parallel_enabled == 1 or cfg.spec_loop_enabled == 1 ->
-          advance_loop_batch(batch, cfg, preflight, cursor)
+          advance_loop_batch(batch, cfg, preflight, cursor, owned_ids)
 
         _ ->
           advance_active_batch(batch, preflight, cursor)
@@ -450,18 +450,17 @@ defmodule Boss.Deliveries.Autopilot do
     end
   end
 
-  defp advance_loop_batch(batch, %AutopilotLoopConfig{} = cfg, preflight, cursor) do
+  defp advance_loop_batch(batch, %AutopilotLoopConfig{} = cfg, preflight, cursor, owned_ids) do
     entries = rows(batch.id)
     unfinished = Enum.reject(entries, fn {_, _, d, _} -> settled?(d) end)
 
     started_unfinished =
       Enum.filter(unfinished, fn {_, r, _, _} -> r.status == "started" end)
 
-    active_count =
-      Enum.count(started_unfinished, fn {_, _, d, _} ->
-        not is_nil(d) and Deliveries.active?(d)
-      end)
+    active_ids =
+      for {_, _, %Delivery{} = d, _} <- started_unfinished, Deliveries.active?(d), do: d.id
 
+    active_count = length(active_ids)
     any_active? = active_count > 0
 
     parallel_limit =
@@ -491,6 +490,11 @@ defmodule Boss.Deliveries.Autopilot do
       end)
 
     cond do
+      # A worker may have committed Ready or a terminal state before its linked EXIT.
+      # Integration reuses that delivery ID and must not replace a live owner.
+      owned_ids -- active_ids != [] ->
+        :waiting
+
       not is_nil(shared_code) ->
         if any_active?, do: :waiting, else: block(batch, shared_failure_reason(shared_code))
 
