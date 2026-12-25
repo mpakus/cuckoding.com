@@ -3,7 +3,7 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
   import Phoenix.LiveViewTest
 
   alias Boss.{Deliveries, Projects, Repo, Tasks}
-  alias Boss.Agents.{Detections, Roles}
+  alias Boss.Agents.{Codex, Detections, ModelCatalog, Roles}
   alias Boss.Deliveries.{Autopilot, AutopilotBatch, ImplementerBinding}
   alias Boss.Projects.{RoleBindings, TaskPrompt}
   alias Boss.Tasks.Entries
@@ -94,6 +94,79 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
     assert Tasks.get_task!(t1.id).state == "blocked"
     assert {:ok, selected_ids} = Autopilot.selection(c.project.id)
     assert Enum.sort(selected_ids) == Enum.sort([t1.id, t2.id])
+  end
+
+  test "parallel Codex deliveries plan and implement with their own model and effort", c do
+    profiles = [{"gpt-6.1-sol", "high"}, {"gpt-6-astra", "xhigh"}]
+    models = profiles ++ [{"gpt-6-luna", "medium"}]
+
+    choices =
+      for {id, effort} <- models do
+        %{"id" => id, "name" => id, "reasoning_efforts" => [effort]}
+      end
+
+    save_agent(:codex, "Codex", choices)
+
+    entries =
+      for {slug, effort} <- models do
+        %{slug: slug, visibility: "list", supported_reasoning_levels: [%{effort: effort}]}
+      end
+
+    catalog = JSON.encode!(%{models: entries})
+
+    for {id, effort} <- profiles do
+      assert {:ok, _} =
+               Roles.add_binding("implementer", "codex", %{model_id: id, reasoning_effort: effort})
+    end
+
+    assert {:ok, _} = RoleBindings.enable_all_implementers(c.project.id)
+
+    ids =
+      for name <- ~w(parser renderer) do
+        {:ok, %{task: task}} =
+          Projects.record_spec(c.project.id, %{
+            relative_path: "autopilot/#{name}.md",
+            title: name,
+            original_text: "# #{name}"
+          })
+
+        task.id
+      end
+
+    assert {:ok, batch} =
+             Autopilot.admit(c.project.id, Ecto.UUID.generate(), ids, "true", "codex", false, nil,
+               parallel: true
+             )
+
+    batch_id = batch.id
+    assert {:ok, {:launch, :deliver, first, ^batch_id}} = Autopilot.advance()
+    assert {:ok, {:launch, :deliver, second, ^batch_id}} = Autopilot.advance()
+
+    launches =
+      for d <- [first, second] do
+        binding = Repo.get!(ImplementerBinding, d.id)
+        model = binding.model_id
+        effort = binding.reasoning_effort
+        expected = %{"model" => model, "reasoning_effort" => effort}
+        selection = Deliveries.codex_selection(d)
+        assert selection == %{model_id: model, reasoning_effort: effort}
+        assert {:ok, snapshot} = ModelCatalog.decode(catalog, selection)
+        assert {:ok, saved} = Deliveries.set_model_catalog(d.id, snapshot)
+        assert {:ok, ^expected} = Deliveries.model_profile(saved, :plan, 0)
+        assert {:ok, implementation} = Deliveries.model_profile(saved, :implement, 1)
+        assert implementation == expected
+        small = %{"complexity" => "small"}
+
+        assert Boss.Deliveries.ModelPolicy.route(2, :implement, 1, small, saved.model_catalog) ==
+                 expected
+
+        assert Enum.take(Codex.args(:implement, nil, implementation), -5) ==
+                 ["--model", model, "--config", "model_reasoning_effort=\"#{effort}\"", "-"]
+
+        {model, effort}
+      end
+
+    assert Enum.sort(launches) == Enum.sort(profiles)
   end
 
   test "Multi-Implementer Pool dispatches ready tasks in parallel across distinct Implementers and re-queues Reviewer spec rework back to Backlog",
@@ -532,17 +605,21 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
              }
            ]}
         ] do
-      Detections.save_agent(%{
-        id: id,
-        name: name,
-        path: "/tools/#{id}",
-        version: "1.2.3",
-        probe_status: :ok,
-        auth_status: :configured,
-        capabilities: %{},
-        errors: [],
-        models: models
-      })
+      save_agent(id, name, models)
     end
+  end
+
+  defp save_agent(id, name, models) do
+    Detections.save_agent(%{
+      id: id,
+      name: name,
+      path: "/tools/#{id}",
+      version: "1.2.3",
+      probe_status: :ok,
+      auth_status: :configured,
+      capabilities: %{},
+      errors: [],
+      models: models
+    })
   end
 end
