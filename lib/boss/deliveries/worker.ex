@@ -344,7 +344,9 @@ defmodule Boss.Deliveries.Worker do
       delivery.routing_version == 2 and delivery.model_catalog == %{} ->
         continue!()
 
-        case ModelCatalog.discover() do
+        selection = Deliveries.codex_selection(delivery)
+
+        case ModelCatalog.discover(System.find_executable("codex"), selection) do
           {:ok, snapshot} -> stored!(Deliveries.set_model_catalog(delivery.id, snapshot))
           {:error, :catalog_cleanup_unknown} -> throw({:halt, :cleanup_unknown})
           {:error, reason} -> throw({:halt, reason})

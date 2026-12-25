@@ -1114,3 +1114,9 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
   settings before confirming an uncertain Backlog Start.
 - [x] Refresh the Hex and npm locks. Keep Unicode length limits stable through
   the Ecto update and verify both [dependency audits](../.worklog/2026-12-24.md#dependencies).
+
+## Parallel project acceptance — 2026-12-25
+
+- [x] Reproduce two assigned Codex models selecting the same primary. Verify
+  task planning, ordinary and small implementation choices, CLI arguments,
+  immutable bindings and inherited policy with a finite catalog.

@@ -26,7 +26,7 @@ defmodule Boss.Deliveries.Diagnostics do
 
   def message("catalog_insufficient_models"),
     do:
-      "The Codex catalog does not offer two supported coding models for independent diagnosis. No inference was started."
+      "Codex could not select a coding model and a distinct peer. Check that two supported strong models are visible and that the Implementer model and effort are available. No inference was started."
 
   def message("provider_auth"),
     do:

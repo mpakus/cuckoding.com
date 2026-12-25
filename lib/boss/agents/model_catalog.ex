@@ -8,17 +8,17 @@ defmodule Boss.Agents.ModelCatalog do
   @efforts ~w(medium high xhigh)
   @limit 1_048_576
 
-  def discover, do: discover(System.find_executable("codex"))
-  def discover(nil), do: {:error, :catalog_unavailable}
+  def discover(executable \\ System.find_executable("codex"), selection \\ nil)
+  def discover(nil, _), do: {:error, :catalog_unavailable}
 
   @doc false
-  def discover(executable) when is_binary(executable) do
+  def discover(executable, selection) when is_binary(executable) do
     scratch = Path.join(System.tmp_dir!(), "boss-model-catalog-#{Ecto.UUID.generate()}")
 
     with :ok <- File.mkdir(scratch) do
       case File.chmod(scratch, 0o700) do
         :ok ->
-          probe(executable, scratch)
+          probe(executable, scratch, selection)
 
         _ ->
           File.rmdir(scratch)
@@ -29,7 +29,7 @@ defmodule Boss.Agents.ModelCatalog do
     end
   end
 
-  defp probe(executable, scratch) do
+  defp probe(executable, scratch, selection) do
     capture = :ets.new(:model_catalog, [:set, :public])
     :ets.insert(capture, [{:bytes, 0}, {:stdout, []}])
 
@@ -75,7 +75,7 @@ defmodule Boss.Agents.ModelCatalog do
         result.outcome == :exited and result.exit_kind == :exit and result.exit_code == 0 and
             result.eof == %{stdout: true, stderr: true} ->
           [{:stdout, chunks}] = :ets.lookup(capture, :stdout)
-          decode(chunks |> Enum.reverse() |> IO.iodata_to_binary())
+          decode(chunks |> Enum.reverse() |> IO.iodata_to_binary(), selection)
 
         true ->
           {:error, :catalog_unavailable}
@@ -85,7 +85,9 @@ defmodule Boss.Agents.ModelCatalog do
     end
   end
 
-  def decode(text) when is_binary(text) and byte_size(text) in 1..@limit do
+  def decode(text, selection \\ nil)
+
+  def decode(text, selection) when is_binary(text) and byte_size(text) in 1..@limit do
     with true <- String.valid?(text),
          {:ok, object} <- Jason.decode(text, objects: :ordered_objects),
          %{"models" => models} <- object_map(object),
@@ -95,13 +97,13 @@ defmodule Boss.Agents.ModelCatalog do
          slugs = Enum.map(models, & &1["slug"]),
          true <- Enum.uniq(slugs) == slugs,
          {:ok, available} <- available(models) do
-      snapshot(available)
+      snapshot(available, selection)
     else
       _ -> {:error, :catalog_invalid}
     end
   end
 
-  def decode(_), do: {:error, :catalog_invalid}
+  def decode(_, _), do: {:error, :catalog_invalid}
 
   def validate(snapshot) when is_map(snapshot) do
     primary = snapshot["primary"]
@@ -169,8 +171,17 @@ defmodule Boss.Agents.ModelCatalog do
     end)
   end
 
-  defp snapshot(available) do
-    primary = choose(@strong, available, ~w(high xhigh medium))
+  defp primary(available, nil), do: choose(@strong, available, ~w(high xhigh medium))
+
+  defp primary(available, %{model_id: id, reasoning_effort: effort})
+       when id in @strong and (is_nil(effort) or effort in @efforts) do
+    choose([id], available, if(effort, do: [effort], else: ~w(high xhigh medium)))
+  end
+
+  defp primary(_, _), do: nil
+
+  defp snapshot(available, selection) do
+    primary = primary(available, selection)
 
     resolver =
       choose(@resolver -- [primary && primary["model"]], available, ~w(xhigh high medium))
@@ -189,7 +200,7 @@ defmodule Boss.Agents.ModelCatalog do
          "version" => 2,
          "primary" => primary,
          "resolver" => resolver,
-         "small" => choose(@small, available, ~w(medium high xhigh)),
+         "small" => if(is_nil(selection), do: choose(@small, available, ~w(medium high xhigh))),
          "fallbacks" => fallbacks
        }}
     else

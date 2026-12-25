@@ -203,8 +203,16 @@ defmodule Boss.DeliveriesTest do
     assert review.input["model_profile"] == @catalog["primary"]
     {:ok, {:new, child}} = Deliveries.admit_retry(c.project.id, parent.id, Ecto.UUID.generate())
 
-    assert Repo.query!("SELECT peer_review_version FROM deliveries WHERE id=?", [child.id]).rows ==
-             [[0]]
+    assert Repo.query!(
+             "SELECT peer_review_version, implementer_policy_version FROM deliveries WHERE id=?",
+             [child.id]
+           ).rows ==
+             [[0, 0]]
+
+    assert {:error, _} =
+             Repo.query("UPDATE deliveries SET implementer_policy_version=1 WHERE id=?", [
+               child.id
+             ])
 
     assert {:error, _} =
              Repo.query("UPDATE deliveries SET peer_review_version=1 WHERE id=?", [child.id])
@@ -241,13 +249,16 @@ defmodule Boss.DeliveriesTest do
         spec_loop: true
       )
 
-    assert Repo.query!("SELECT peer_review_version FROM autopilots WHERE id=?", [batch.id]).rows ==
-             [[1]]
+    assert Repo.query!(
+             "SELECT peer_review_version, implementer_policy_version FROM autopilots WHERE id=?",
+             [batch.id]
+           ).rows ==
+             [[1, 1]]
 
     assert Repo.query!(
-             "SELECT r.peer_review_version FROM delivery_requests r JOIN autopilot_items i ON i.request_id=r.id WHERE i.autopilot_id=?",
+             "SELECT r.peer_review_version, r.implementer_policy_version FROM delivery_requests r JOIN autopilot_items i ON i.request_id=r.id WHERE i.autopilot_id=?",
              [batch.id]
-           ).rows == [[1]]
+           ).rows == [[1, 1]]
 
     for field <- ~w(parent_autopilot_id next_autopilot_id) do
       assert {:error, e} =
@@ -262,8 +273,11 @@ defmodule Boss.DeliveriesTest do
     [request] = Queue.list(c.project.id, c.task.id)
     assert {:ok, {:started, _, delivery}} = Queue.claim(request.id)
 
-    assert Repo.query!("SELECT peer_review_version FROM deliveries WHERE id=?", [delivery.id]).rows ==
-             [[1]]
+    assert Repo.query!(
+             "SELECT peer_review_version, implementer_policy_version FROM deliveries WHERE id=?",
+             [delivery.id]
+           ).rows ==
+             [[1, 1]]
   end
 
   test "explicit review retry pins source and replays before changed readiness", c do

@@ -145,11 +145,34 @@ defmodule Boss.MultiImplementerAutopilotLoopTest do
     launches =
       for d <- [first, second] do
         binding = Repo.get!(ImplementerBinding, d.id)
+
+        for op <- ["DELETE FROM", "UPDATE"] do
+          changes = if op == "UPDATE", do: "SET model_id=NULL", else: ""
+
+          assert {:error, error} =
+                   Repo.query(
+                     "#{op} delivery_implementer_bindings #{changes} WHERE delivery_id=?",
+                     [d.id]
+                   )
+
+          assert Exception.message(error) =~ "immutable"
+        end
+
         model = binding.model_id
         effort = binding.reasoning_effort
         expected = %{"model" => model, "reasoning_effort" => effort}
         selection = Deliveries.codex_selection(d)
         assert selection == %{model_id: model, reasoning_effort: effort}
+        assert {:ok, default} = ModelCatalog.decode(catalog)
+        assert {:error, :catalog_invalid} = Deliveries.set_model_catalog(d.id, default)
+
+        assert {:error, error} =
+                 Repo.query("UPDATE deliveries SET model_catalog=? WHERE id=?", [
+                   Jason.encode!(default),
+                   d.id
+                 ])
+
+        assert Exception.message(error) =~ "assigned implementer"
         assert {:ok, snapshot} = ModelCatalog.decode(catalog, selection)
         assert {:ok, saved} = Deliveries.set_model_catalog(d.id, snapshot)
         assert {:ok, ^expected} = Deliveries.model_profile(saved, :plan, 0)

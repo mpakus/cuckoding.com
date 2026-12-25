@@ -893,16 +893,35 @@ defmodule Boss.Deliveries.Autopilot do
   defp shared_failure_reason(code) do
     detail =
       case code do
-        "catalog_unavailable" -> "The local model catalog could not be read."
-        "catalog_invalid" -> "The local model catalog is invalid."
-        "catalog_insufficient_models" -> "The local model catalog has too few eligible models."
-        "codex_unavailable" -> "The Codex CLI is unavailable."
-        "models_exhausted" -> "The saved model routes are exhausted."
-        "provider_auth" -> "The provider rejected authentication."
-        "provider_rate_limit" -> "The provider reported a rate limit."
-        "provider_schema" -> "The provider rejected the response format."
-        "provider_startup" -> "Two catalogued models could not start a valid planning session."
-        "provider_transport" -> "The selected agent's transport or protocol failed."
+        "catalog_unavailable" ->
+          "The local model catalog could not be read."
+
+        "catalog_invalid" ->
+          "The local model catalog is invalid."
+
+        "catalog_insufficient_models" ->
+          "Check the selected Codex Implementer model, effort and available peer models."
+
+        "codex_unavailable" ->
+          "The Codex CLI is unavailable."
+
+        "models_exhausted" ->
+          "The saved model routes are exhausted."
+
+        "provider_auth" ->
+          "The provider rejected authentication."
+
+        "provider_rate_limit" ->
+          "The provider reported a rate limit."
+
+        "provider_schema" ->
+          "The provider rejected the response format."
+
+        "provider_startup" ->
+          "Two catalogued models could not start a valid planning session."
+
+        "provider_transport" ->
+          "The selected agent's transport or protocol failed."
       end
 
     detail <>

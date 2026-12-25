@@ -3,18 +3,17 @@ defmodule Boss.Deliveries.PeerReview do
   import Ecto.Query
   alias Boss.Repo
 
-  # Pin at the first authorization and copy that version into each derived request.
-  # Historical schema fixtures omit the column and retain their original routing.
+  # Inherit each policy from the original authorization. Historical schemas
+  # may predate one or both insert-only columns.
   def insert!(record, source \\ :new)
 
   def insert!(%{routing_version: 2} = record, source) do
-    if installed?() do
-      pinned = %{record | peer_review_version: version(source)}
-      # Match ordinary reads, which omit this insert-only field on older schemas.
-      %{Repo.insert!(pinned) | peer_review_version: nil}
-    else
-      Repo.insert!(record)
-    end
+    pinned =
+      Enum.reduce([:peer_review_version, :implementer_policy_version], record, fn field, acc ->
+        if installed?(field), do: Map.put(acc, field, version(source, field)), else: acc
+      end)
+
+    %{Repo.insert!(pinned) | peer_review_version: nil, implementer_policy_version: nil}
   end
 
   def insert!(record, _source), do: Repo.insert!(record)
@@ -26,7 +25,7 @@ defmodule Boss.Deliveries.PeerReview do
         steps
       )
       when kind in ["review", "merge_review"] do
-    if installed?() and version(d) == 1 do
+    if installed?(:peer_review_version) and version(d, :peer_review_version) == 1 do
       case Enum.find(
              steps,
              &(&1.kind == "implement" and &1.status == "finished" and &1.cycle == cycle)
@@ -44,15 +43,22 @@ defmodule Boss.Deliveries.PeerReview do
 
   def excluded_authors(_, _, _, _), do: {:ok, []}
 
-  defp version(:new), do: 1
-  defp version(%schema{id: id}), do: version({schema, id})
-
-  defp version({schema, id}) do
-    Repo.one!(from r in schema, where: r.id == ^id, select: r.peer_review_version)
+  def bound_implementer?(delivery) do
+    installed?(:implementer_policy_version) and
+      version(delivery, :implementer_policy_version) == 1
   end
 
-  defp installed? do
-    Repo.query!("SELECT 1 FROM pragma_table_info('deliveries') WHERE name='peer_review_version'").rows ==
+  defp version(:new, _), do: 1
+  defp version(%schema{id: id}, field), do: version({schema, id}, field)
+
+  defp version({schema, id}, field) do
+    Repo.one!(from r in schema, where: r.id == ^id, select: field(r, ^field))
+  end
+
+  defp installed?(field) do
+    Repo.query!("SELECT 1 FROM pragma_table_info('deliveries') WHERE name=?", [
+      Atom.to_string(field)
+    ]).rows ==
       [[1]]
   end
 end

@@ -357,6 +357,11 @@
   for that cycle. Preserve the original policy on historical work.
   Carry terminal reviewer criteria and evidence into rework, honor confirmed
   external action, and reuse the saved check argv and hash on every pass.
+- Inherit implementer policy 1 from the original authorization. Resolve an
+  explicit Codex Implementer against the visible strong models and supported
+  effort before plan or implementation. The saved model takes precedence over
+  a small-task shortcut. Preserve automatic selection without a model and
+  historical policy 0. Never edit the saved delivery binding on a pool change.
 - Verify greenfield delivery with exactly one committed Markdown file in a source
   subdirectory, a finite CLI, a trusted executable assertion and a fresh checkout
   of the exact published SHA. Record per-task Done and whole-brief coverage

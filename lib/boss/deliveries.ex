@@ -722,12 +722,35 @@ defmodule Boss.Deliveries do
   def set_intent(id, intent), do: set_saved_intent(id, :intent, intent)
   def set_integration_intent(id, intent), do: set_saved_intent(id, :integration_intent, intent)
 
+  @doc false
+  def codex_selection(%Delivery{implementer: "codex"} = delivery) do
+    if Boss.Deliveries.PeerReview.bound_implementer?(delivery) do
+      case Boss.Projects.RoleBindings.pinned_implementer(delivery) do
+        %{model_id: id} = binding when is_binary(id) ->
+          Map.take(binding, [:model_id, :reasoning_effort])
+
+        _ ->
+          nil
+      end
+    end
+  end
+
+  def codex_selection(%Delivery{}), do: nil
+
   def set_model_catalog(id, snapshot) do
     transaction(fn ->
       d = owned!(id)
 
       unless d.routing_version == 2 and ModelCatalog.validate(snapshot) == :ok,
         do: Repo.rollback(:catalog_invalid)
+
+      if selection = codex_selection(d) do
+        primary = snapshot["primary"]
+
+        unless is_nil(snapshot["small"]) and primary["model"] == selection.model_id and
+                 selection.reasoning_effort in [nil, primary["reasoning_effort"]],
+               do: Repo.rollback(:catalog_invalid)
+      end
 
       cond do
         d.model_catalog == snapshot -> d

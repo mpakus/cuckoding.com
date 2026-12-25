@@ -38,6 +38,28 @@ defmodule Boss.ModelCatalogTest do
     assert length(preferred["fallbacks"]) == 4
   end
 
+  test "an explicit implementer leads the visible catalog even for small tasks" do
+    binding = %{model_id: "gpt-5.6-terra", reasoning_effort: "medium"}
+    assert {:ok, pinned} = ModelCatalog.decode(catalog(), binding)
+    assert :ok = ModelCatalog.validate(pinned)
+    assert pinned["primary"] == profile("gpt-5.6-terra", "medium")
+    assert pinned["resolver"] == profile("gpt-5.6-sol", "xhigh")
+
+    assert ModelPolicy.route(2, :implement, 1, %{"complexity" => "small"}, pinned) ==
+             pinned["primary"]
+
+    assert {:ok, auto} = ModelCatalog.decode(catalog(), %{binding | reasoning_effort: nil})
+    assert auto["primary"] == profile("gpt-5.6-terra", "high")
+
+    for bad <- [
+          %{binding | model_id: "gpt-6-astra"},
+          %{binding | model_id: "gpt-5.6-luna"},
+          %{binding | reasoning_effort: "low"}
+        ] do
+      assert {:error, :catalog_insufficient_models} = ModelCatalog.decode(catalog(), bad)
+    end
+  end
+
   test "unlisted, unknown and unsupported models cannot supply the required second model" do
     for second <- [
           Map.put(entry("gpt-6-astra"), "visibility", "hide"),
@@ -121,6 +143,11 @@ defmodule Boss.ModelCatalogTest do
     assert {:ok, snapshot} = ModelCatalog.discover(path)
     assert ModelCatalog.validate(snapshot) == :ok
     assert {:error, :catalog_unavailable} = ModelCatalog.discover(nil)
+
+    assert {:ok, bound} =
+             ModelCatalog.discover(path, %{model_id: "gpt-5.6-terra", reasoning_effort: "high"})
+
+    assert bound["primary"] == profile("gpt-5.6-terra", "high")
 
     failed = fixture(root, "failed", "print(#{inspect(catalog())})\nsys.exit(7)")
     assert {:error, :catalog_unavailable} = ModelCatalog.discover(failed)

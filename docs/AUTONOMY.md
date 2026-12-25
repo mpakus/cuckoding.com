@@ -38,9 +38,9 @@ account entitlement or a successful inference.
 
 | Work | Codex routing version 2 |
 | --- | --- |
-| Planning | Saved primary, with Sol and high reasoning preferred when supported |
+| Task planning | Saved primary, with Sol and high reasoning preferred for automatic selection |
 | Codex review and merge review | Prefer the saved primary. With peer review enabled, select a different available model when the candidate was implemented by Codex. |
-| First implementation, explicitly small plan | Available Luna, medium when supported; otherwise primary |
+| First implementation, explicitly small plan | Explicitly assigned strong model under implementer policy 1. Automatic selection prefers an available Luna at medium effort, then the primary. |
 | First implementation, ordinary plan | Primary coding model |
 | Diagnosis / second opinion | Prefer Astra or Terra and xhigh for diagnosis. A second opinion must use a different eligible strong model from the first opinion. |
 | Subsequent implementations | Alternate the saved resolver and primary strong model |
@@ -48,6 +48,16 @@ account entitlement or a successful inference.
 New routing-version-2 admissions also pin `peer_review_version: 1`. When Codex implements and reviews a candidate, both ordinary review and review after a merge exclude the model that implemented that cycle. The remaining eligible model comes from the saved catalog. If none qualifies, the delivery stops for model availability. A replacement implementation gets its own fresh review. Each stage records the selected profile before invoking the CLI.
 
 The policy follows a documentation intake into its batch, queued requests and deliveries. A second Auto-loop pass or explicit retry inherits its originating policy. Historical admissions use peer review version 0 and retain their original reviewer selection.
+
+New authorizations also pin `implementer_policy_version: 1`. Each delivery
+uses its saved Codex Implementer binding to select its primary model for
+task planning and the first implementation. Choose a supported strong model
+(Sol, Astra or Terra from the list below) and an advertised medium, high or
+xhigh effort, or leave effort automatic. If that exact selection is missing
+from discovery, the delivery stops before inference. A binding without a
+model retains automatic routing. A missing model in the pool is different
+from a typed provider rejection during execution, which can still trigger
+the saved fallback policy. Version 0 keeps the original catalog defaults.
 
 For Claude Code, Cursor Agent and OpenCode, separate sessions can still use the
 same underlying model. Choose distinct bindings when model separation matters.
