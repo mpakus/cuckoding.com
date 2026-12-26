@@ -2,6 +2,7 @@ defmodule Boss.Agents.Roles do
   @moduledoc false
   import Ecto.Query
   alias Boss.Agents.{Detections, Metadata, ModelDiscovery, Role, RoleMember}
+  alias Boss.Projects.ImplementerPoolItem
   alias Boss.Repo
 
   @standard [
@@ -711,12 +712,36 @@ defmodule Boss.Agents.Roles do
         if Boss.Projects.RoleBindings.pool_table_ready?() do
           pids =
             Repo.all(
-              from pp in Boss.Projects.ImplementerPoolItem,
+              from pp in ImplementerPoolItem,
                 where: pp.member_id == ^old_member_id,
                 select: pp.project_id
             )
 
           if pids != [] do
+            # Pool uniqueness includes CLI defaults that have no member ID.
+            # Keep the existing destination's position in projects using both.
+            {duplicates, survivors} =
+              Repo.all(
+                from p in ImplementerPoolItem,
+                  where: p.project_id in ^pids and p.agent_id == ^attrs.agent_id,
+                  where: is_nil(p.member_id) or p.member_id != ^old_member_id,
+                  where:
+                    fragment("COALESCE(?, '__default__')", p.model_id) ==
+                      ^(attrs.model_id || "__default__"),
+                  where:
+                    fragment("COALESCE(?, 'default')", p.reasoning_effort) ==
+                      ^(attrs.reasoning_effort || "default"),
+                  select: {p.project_id, p.id}
+              )
+              |> Enum.unzip()
+
+            if duplicates != [] do
+              Repo.delete_all(
+                from p in ImplementerPoolItem,
+                  where: p.member_id == ^old_member_id and p.project_id in ^duplicates
+              )
+            end
+
             tag =
               binding_tag(
                 "implementer",
@@ -728,8 +753,8 @@ defmodule Boss.Agents.Roles do
             now = DateTime.utc_now()
 
             Repo.update_all(
-              from(pp in Boss.Projects.ImplementerPoolItem,
-                where: pp.member_id == ^old_member_id
+              from(pp in ImplementerPoolItem,
+                where: pp.member_id == ^old_member_id or pp.id in ^survivors
               ),
               set: [
                 member_id: new_member_id,
