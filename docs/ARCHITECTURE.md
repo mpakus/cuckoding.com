@@ -76,6 +76,19 @@ The [Paradev engineering review](PARADEV.md) maps prompt context, workspace read
 
 ## Acceptance evidence
 
+In the [Shiftbook trial](../.worklog/2026-12-25.md#shiftbook-run-setup),
+one documentation Start on macOS produced four implementation tasks and one
+whole-brief task. Sol implemented the CSV parser while Astra implemented
+interval analysis. Their implementation stages overlapped for 118 seconds.
+Each model reviewed the other's work. BOSS published the parser, checked
+and reviewed a two-parent merge, then ran the dependent report and CLI tasks.
+
+The whole-brief task found a CSV field limit that rejected valid long team
+names. It fixed the parser and added tests. All 13 nonempty brief lines
+passed review, and whole-brief Done took 23 minutes 15 seconds from Start.
+The published commit passed 98 independent cases and 52 generated tests in
+a separate checkout. This was one Autopilot pass with no injected failures.
+
 In [five live Codex trials](../.worklog/2026-12-24.md#live-results) on
 macOS, each project started with one committed Markdown brief and one
 explicit Start through the application API. All six implementation tasks and

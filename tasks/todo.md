@@ -1120,3 +1120,12 @@ Audit scope and local reproduction are in [the architecture guide](../docs/ARCHI
 - [x] Reproduce two assigned Codex models selecting the same primary. Verify
   task planning, ordinary and small implementation choices, CLI arguments,
   immutable bindings and inherited policy with a finite catalog.
+- [x] Hold a Ready worker through a scheduler tick. Confirm integration waits
+  for its exit and that a second independent worker can still start.
+- [x] Merge a duplicate Implementer choice without losing an enabled CLI
+  default, unrelated project choices or the binding for an existing delivery.
+- [x] Run [Shiftbook](../.worklog/2026-12-25.md#shiftbook-run-setup) with real
+  models, verify overlapping implementations, fresh review of the combined
+  commit, dependency order, four implementation cards and whole-brief Done.
+  Reproduce the CSV field limit and confirm the autonomous repair from the
+  exact published commit.

@@ -82,6 +82,16 @@ output as soon as those tests are due. Check that the suite exercises the brief.
 [A live trial](../.worklog/2026-11-27.md#minute-clock-rerun-with-project-test-results)
 shows why this matters.
 
+### Run independent tasks together
+
+Enable two Implementer bindings under **Roles & models** and set **Capacity**
+to at least two before Start. To use two Codex models, select different
+[supported strong models](AUTONOMY.md#model-policy) for those bindings.
+Give each independent component its own source and test files. Specify which
+components later tasks need. The pinned check must work on each component
+in isolation and on the combined result. BOSS schedules eligible tasks
+concurrently and integrates approved changes one at a time.
+
 ## How BOSS decides what happens next
 
 | Situation | Decision |

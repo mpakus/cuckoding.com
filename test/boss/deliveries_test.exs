@@ -179,7 +179,7 @@ defmodule Boss.DeliveriesTest do
     assert peer.input["model_profile"] == @catalog["resolver"]
   end
 
-  test "claiming an earlier queued request and explicitly retrying it retain its original review policy",
+  test "claiming an earlier queued request and explicitly retrying it retain its original model policies",
        c do
     {:ok, config, hash} = Boss.Checks.Command.parse_workflow("true")
 
@@ -198,10 +198,18 @@ defmodule Boss.DeliveriesTest do
         config_hash: hash
       })
 
+    # A pre-policy request may have a pool assignment without using it for Codex routing.
+    {:ok, _} =
+      Boss.Projects.RoleBindings.select(c.project.id, "implementer", "saved:codex:gpt-5.6-terra")
+
     {:ok, {:started, _, original}} = Boss.Deliveries.Queue.claim(request.id)
+    assert %{model_id: "gpt-5.6-terra"} = Boss.Projects.RoleBindings.pinned_implementer(original)
+    assert Deliveries.codex_selection(original) == nil
     {parent, _, _, review} = rejected(Map.put(c, :claimed_delivery, original))
     assert review.input["model_profile"] == @catalog["primary"]
     {:ok, {:new, child}} = Deliveries.admit_retry(c.project.id, parent.id, Ecto.UUID.generate())
+    assert Deliveries.codex_selection(child) == nil
+    assert child.model_catalog == @catalog
 
     assert Repo.query!(
              "SELECT peer_review_version, implementer_policy_version FROM deliveries WHERE id=?",

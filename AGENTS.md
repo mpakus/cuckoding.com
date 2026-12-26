@@ -362,6 +362,8 @@
   effort before plan or implementation. The saved model takes precedence over
   a small-task shortcut. Preserve automatic selection without a model and
   historical policy 0. Never edit the saved delivery binding on a pool change.
+  When two choices become identical, preserve the existing destination slot
+  in each affected project, including a CLI default with no member ID.
 - Verify greenfield delivery with exactly one committed Markdown file in a source
   subdirectory, a finite CLI, a trusted executable assertion and a fresh checkout
   of the exact published SHA. Record per-task Done and whole-brief coverage
@@ -445,6 +447,11 @@
   Repo loss stops every owned worker, normal Stop affects only its selected one.
   Typed file scopes are predictions, never write permissions or correctness proof.
   See docs/WORKFLOW_QUEUE.md.
+- Compare Manager-owned IDs against active deliveries inside the pooled
+  scheduling transaction. A worker may have saved Ready or a terminal result
+  before its linked EXIT. Do not reuse its delivery ID for integration or
+  advance the batch while that handoff is pending. Check real overlap using
+  successful implementation intervals, separately from parallel planning.
 - Preserve missing/null legacy scopes as unknown. Validate bounded literal relative
   file/directory predictions; reject ambiguous JSON, glob/dot/parent/.git paths.
   Acquire scope admission with the first implement step in an immediate transaction;

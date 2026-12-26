@@ -130,7 +130,16 @@ task at a time. With parallel work enabled, independent tasks can run up to
 the smaller of the enabled Implementer pool and global **Capacity** (1–3 workers,
 default 2). [Overlapping predicted file scopes](WORKFLOW_QUEUE.md#parallel-work-and-integration)
 can delay implementation. Once a candidate is ready, Autopilot waits for
-active peers to settle and integrates one result at a time.
+active peers to settle and integrates one result at a time. The Manager waits
+for the previous worker to exit before starting integration with the same
+delivery ID. If one task advanced the branch while its peer was coding,
+BOSS checks and reviews the combined commit before publishing it.
+
+The pool counts distinct agent, model and effort choices. Editing one choice
+to match another already enabled in a project keeps the existing destination
+slot. An admitted delivery retains its original binding. Check **Saved stages**
+for the model used on each attempt, including any fallback after a provider
+rejection. See [model selection](AUTONOMY.md#model-policy).
 
 A Failed, Blocked or Needs input task with verified cleanup and no
 integration intent keeps its saved reason while independent tasks continue.
